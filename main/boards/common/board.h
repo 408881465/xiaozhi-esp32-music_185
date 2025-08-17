@@ -55,6 +55,14 @@ public:
     virtual void SetPowerSaveMode(bool enabled) = 0;
     virtual std::string GetBoardJson() = 0;
     virtual std::string GetDeviceStatusJson() = 0;
+    virtual std::string get_temp_humid_sensor() {
+        return "";
+
+    };
+    virtual std::string get_als_sensor() {
+        return "";
+    }
+
 };
 
 #define DECLARE_BOARD(BOARD_CLASS_NAME) \

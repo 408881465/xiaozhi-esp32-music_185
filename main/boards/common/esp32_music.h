@@ -91,6 +91,7 @@ public:
     virtual bool StopStreaming() override;  // 停止流式播放
     virtual size_t GetBufferSize() const override { return buffer_size_; }
     virtual bool IsDownloading() const override { return is_downloading_; }
+    virtual bool Download(const std::string& song_name, const std::string& radio_id) override;
 };
 
 #endif // ESP32_MUSIC_H

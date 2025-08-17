@@ -30,6 +30,7 @@
  */
 static std::string get_device_mac() {
     return SystemInfo::GetMacAddress();
+
 }
 
 /**
@@ -42,6 +43,7 @@ static std::string get_device_chip_id() {
     // 去除所有冒号
     mac.erase(std::remove(mac.begin(), mac.end(), ':'), mac.end());
     return mac;
+
 }
 
 /**
@@ -703,6 +705,42 @@ void Esp32Music::DownloadAudioStream(const std::string& music_url) {
     
     ESP_LOGI(TAG, "Audio stream download thread finished");
 }
+
+
+bool Esp32Music::Download(const std::string &song_name, const std::string &radio_id)
+{
+    ESP_LOGI(TAG, "小智开源音乐固件qq交流群:826072986");
+    ESP_LOGI(TAG, "Starting to get music details for: %s", song_name.c_str());
+
+    // 清空之前的下载数据
+    last_downloaded_data_.clear();
+
+    lyrics_.clear();
+    // 保存歌名用于后续显示
+    current_song_name_ = song_name + "ID:" + radio_id;
+
+    // ========== 新增：电台播放逻辑 ==========
+    if (!radio_id.empty())
+    {
+        ESP_LOGI(TAG, "播放电台: ID=%s", radio_id.c_str());
+        if (song_name.empty())
+        {
+            current_song_name_ = "电台ID:" + radio_id;
+        }
+
+        // 构建电台URL
+        current_music_url_ = "https://lhttp-hw.qtfm.cn/live/" + radio_id + "/64k.mp3";
+
+        // 启动流式播放
+        song_name_displayed_ = false;
+        StartStreaming(current_music_url_);
+
+        // 电台不需要歌词
+        return true;
+    }
+     return false;  // 或者在这里实现正常的歌曲下载逻辑
+}
+
 
 // 流式播放音频数据
 void Esp32Music::PlayAudioStream() {
