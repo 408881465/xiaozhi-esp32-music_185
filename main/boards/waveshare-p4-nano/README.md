@@ -42,7 +42,7 @@ idf.py build
 ```bash
 idf.py merge-bin -o xiaozhi-nano.bin -f raw
 ```
-
+idf.py -p COM139 -b 1152000flash
 
 
 ![alt text](FsOoJPJC10BiOchqCIN1ZnU4DTEi.jpg)

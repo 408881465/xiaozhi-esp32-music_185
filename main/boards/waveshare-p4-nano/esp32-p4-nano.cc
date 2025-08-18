@@ -1,5 +1,5 @@
 #include "wifi_board.h"
-#include "audio_codecs/no_audio_codec.h"
+#include "audio/codecs/no_audio_codec.h"
 #include "application.h"
 #include "display/oled_display.h"
 #include "button.h"
