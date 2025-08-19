@@ -41,7 +41,7 @@ idf.py build
 **合并BIN：**
 
 ```bash
-idf.py merge-bin -o xiaozhi-nano.bin -f raw
+idf.py merge-bin -o xiaozhi-qmyd.bin -f raw
 ```
 
 idf.py -p COM1140 -b 1152000 flash
