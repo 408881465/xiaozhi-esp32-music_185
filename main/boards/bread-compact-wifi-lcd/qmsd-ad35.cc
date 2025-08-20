@@ -120,6 +120,7 @@ public:
         lv_obj_set_style_pad_all(container_, 0, 0);
         lv_obj_set_style_border_width(container_, 0, 0);
         lv_obj_set_style_pad_row(container_, 0, 0);
+        lv_obj_add_flag(container_, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(container_, scr_main_event_cb, LV_EVENT_CLICKED, NULL);
 
         /* Status bar */
@@ -197,7 +198,9 @@ public:
         lv_style_set_pad_all(&style_assistant, 10);
 
         lv_style_set_text_color(&style_assistant, lv_color_hex(0));
-        lv_style_set_bg_color(&style_assistant, lv_color_hex(0xE0E0E0));
+        // lv_style_set_bg_color(&style_assistant, lv_color_hex(0xE0E0E0));
+        // lv_style_set_bg_color(&style_assistant, lv_color_hex(0xE0E0E0));
+        lv_style_set_bg_color(&style_assistant, lv_color_hex(0xFFD1DC));
 
         DisplayLockGuard unlock(this);
     }
@@ -297,23 +300,7 @@ private:
     esp_lcd_touch_handle_t touch_handle = nullptr;
 
     // 触摸事件回调函数
-    // static void touch_callback(lv_event_t *e);
 
-    // // 触摸事件处理任务
-    // static void touch_task(void *user_data);
-
-    // 任务句柄
-    TaskHandle_t touch_task_handle_ = nullptr;
-
-    struct TouchPoint
-    {
-        uint16_t x;
-        uint16_t y;
-        bool pressed;
-    };
-
-    // 触摸数据队列
-    QueueHandle_t touch_queue_ = nullptr;
 
     void InitializeI2c()
     {
@@ -432,10 +419,10 @@ private:
             }
             app.ToggleChatState(); });
     }
-#if 0
+#if 1
     void InitializeFt5x06Touch()
     {
-        esp_lcd_touch_handle_t tp= nullptr;
+        // esp_lcd_touch_handle_t tp= nullptr;
         
         const esp_lcd_touch_config_t tp_cfg = {
             .x_max = DISPLAY_WIDTH,
@@ -483,92 +470,15 @@ private:
         };
 
         lvgl_port_add_touch(&touch_cfg);
+        ESP_LOGI(TAG, "Touch build successfully");
+
     }
 #endif
 
-    static void touch_callback(lv_event_t *e)
-    {
-        lv_indev_data_t *data = (lv_indev_data_t *)lv_event_get_param(e);
-        if (data->state == LV_INDEV_STATE_PRESSED)
-        {
-            // 添加调试日志
-            ESP_LOGI(TAG, "Touch pressed event detected");
-            // QmsdAd35 *board = static_cast<QmsdAd35 *>(e->user_data);
-            QmsdAd35 *board = static_cast<QmsdAd35 *>(lv_event_get_user_data(e));
-            if (!board)
-            {
-                ESP_LOGI(TAG, "Touch pressed event detected");
-                return;
-            }
-
-            // 触摸按下，发送触摸坐标到任务
-            TouchPoint point = {
-                .x = static_cast<uint16_t>(data->point.x > 0 ? data->point.x : 0),
-                .y = static_cast<uint16_t>(data->point.y > 0 ? data->point.y : 0),
-                .pressed = true};
-            // 添加调试日志
-            ESP_LOGI(TAG, "Touch point: x=%d, y=%d", point.x, point.y);
-            // 通过队列发送触摸数据
-            // QmsdAd35 *board = static_cast<QmsdAd35 *>(this);
-            // 通过队列发送触摸数据
-            if (board->touch_queue_)
-            {
-                if (xQueueSend(board->touch_queue_, &point, 0) != pdTRUE)
-                {
-                    ESP_LOGE(TAG, "Failed to send touch point to queue");
-                }
-                else
-                {
-                    ESP_LOGI(TAG, "Touch point sent to queue successfully");
-                }
-            }
-            else
-            {
-                ESP_LOGE(TAG, "Touch queue is not initialized");
-            }
-        }
-    }
 
     // 触摸任务实现
-    static void touch_task(void *user_data)
-    {
-        QmsdAd35 *board = static_cast<QmsdAd35 *>(user_data);
-        TouchPoint point;
-        auto &app = Application::GetInstance();
 
-        while (true)
-        {
-            if (xQueueReceive(board->touch_queue_, &point, portMAX_DELAY))
-            {
-                if (point.pressed)
-                {
-                    ESP_LOGI(TAG, "Touch detected at (%d, %d)", point.x, point.y);
-
-                    if (app.GetDeviceState() == kDeviceStateStarting &&
-                        !WifiStation::GetInstance().IsConnected())
-                    {
-                        board->ResetWifiConfiguration();
-                    }
-                    else
-                    {
-                        app.ToggleChatState();
-                    }
-
-                    // 在这里添加你的特定任务逻辑
-                    // // 例如：
-                    // if(point.x < 100 && point.y < 100) {
-                    //     // 左上角区域触摸
-                    //     board->HandleTopLeftTouch();
-                    // } else if(point.x > DISPLAY_WIDTH - 100 && point.y < 100) {
-                    //     // 右上角区域触摸
-                    //     board->HandleTopRightTouch();
-                    // }
-                    // 可以添加更多区域检测
-                }
-            }
-        }
-    }
-
+#if 0
     void InitializeTouch()
     {
         esp_lcd_touch_handle_t tp = nullptr;
@@ -612,7 +522,7 @@ private:
         // // 创建触摸任务
         // xTaskCreate(touch_task, "touch_task", 4096, this, 5, &touch_task_handle_);
     }
-
+#endif 
     void InitializeSt7796uDisplay()
     {
         ESP_LOGI(TAG, "Initialize Intel 8080 bus");
@@ -713,8 +623,8 @@ public:
         InitializeAw9523();
 
         InitializeSt7796uDisplay();
-        // InitializeFt5x06Touch();
-        InitializeTouch();
+        InitializeFt5x06Touch();
+        // InitializeTouch();
         InitializeButtons();
         InitializeIot();
     }
