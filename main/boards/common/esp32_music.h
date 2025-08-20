@@ -8,7 +8,7 @@
 #include <mutex>
 #include <condition_variable>
 #include <vector>
-
+#include <esp_heap_caps.h>
 #include "music.h"
 
 // MP3解码器支持
@@ -17,13 +17,59 @@ extern "C" {
 }
 
 // 音频数据块结构
+// struct AudioChunk {
+//     uint8_t* data;
+//     size_t size;
+    
+//     AudioChunk() : data(nullptr), size(0) {}
+//     AudioChunk(uint8_t* d, size_t s) : data(d), size(s) {}
+// };
+
+// HeapCapsPtr 定义
+struct HeapCapsDeleter {
+    void operator()(void* ptr) const {
+        if (ptr) {
+            heap_caps_free(ptr);
+        }
+    }
+};
+
+using HeapCapsPtr = std::unique_ptr<uint8_t[], HeapCapsDeleter>;
+
+// 音频数据块结构
+
 struct AudioChunk {
-    uint8_t* data;
+    HeapCapsPtr data;
     size_t size;
     
     AudioChunk() : data(nullptr), size(0) {}
-    AudioChunk(uint8_t* d, size_t s) : data(d), size(s) {}
+    
+    // 构造函数：使用智能指针
+    AudioChunk(HeapCapsPtr d, size_t s) : data(std::move(d)), size(s) {}
+    
+    // 构造函数：接管已分配的内存指针
+    AudioChunk(uint8_t* ptr, size_t s) : data(ptr), size(s) {}
+    
+    // 移动构造函数
+    AudioChunk(AudioChunk&& other) noexcept : data(std::move(other.data)), size(other.size) {
+        other.size = 0;
+    }
+    
+    // 移动赋值运算符
+    AudioChunk& operator=(AudioChunk&& other) noexcept {
+        if (this != &other) {
+            data = std::move(other.data);
+            size = other.size;
+            other.size = 0;
+        }
+        return *this;
+    }
+    
+    // 禁用拷贝构造函数和拷贝赋值运算符
+    AudioChunk(const AudioChunk&) = delete;
+    AudioChunk& operator=(const AudioChunk&) = delete;
 };
+
 
 class Esp32Music : public Music {
 private:

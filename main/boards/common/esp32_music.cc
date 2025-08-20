@@ -7,7 +7,7 @@
 #include "display/display.h"
 
 #include <esp_log.h>
-#include <esp_heap_caps.h>
+
 #include <esp_pthread.h>
 #include <esp_timer.h>
 #include <mbedtls/sha256.h>
@@ -578,6 +578,8 @@ bool Esp32Music::StopStreaming() {
     return true;
 }
 
+
+#if 0
 // 流式下载音频数据
 void Esp32Music::DownloadAudioStream(const std::string& music_url) {
     ESP_LOGD(TAG, "Starting audio stream download from: %s", music_url.c_str());
@@ -708,6 +710,103 @@ void Esp32Music::DownloadAudioStream(const std::string& music_url) {
     ESP_LOGI(TAG, "Audio stream download thread finished");
 }
 
+#endif 
+
+void Esp32Music::DownloadAudioStream(const std::string& music_url) {
+    ESP_LOGD(TAG, "Starting audio stream download from: %s", music_url.c_str());
+    
+    // 验证URL有效性
+    if (music_url.empty() || music_url.find("http") != 0) {
+        ESP_LOGE(TAG, "Invalid URL format: %s", music_url.c_str());
+        is_downloading_ = false;
+        return;
+    }
+    
+    auto network = Board::GetInstance().GetNetwork();
+    auto http = network->CreateHttp(0);
+    
+    // 设置基本请求头
+    http->SetHeader("User-Agent", "ESP32-Music-Player/1.0");
+    http->SetHeader("Accept", "*/*");
+    http->SetHeader("Range", "bytes=0-");  // 支持断点续传
+    
+    // 添加ESP32认证头
+    add_auth_headers(http.get());
+    
+    if (!http->Open("GET", music_url)) {
+        ESP_LOGE(TAG, "Failed to connect to music stream URL");
+        is_downloading_ = false;
+        return;
+    }
+    
+    int status_code = http->GetStatusCode();
+    if (status_code != 200 && status_code != 206) {  // 206 for partial content
+        ESP_LOGE(TAG, "HTTP GET failed with status code: %d", status_code);
+        http->Close();
+        is_downloading_ = false;
+        return;
+    }
+    
+    ESP_LOGI(TAG, "Started downloading audio stream, status: %d", status_code);
+    
+    // 分块读取音频数据
+    const size_t chunk_size = 4096;  // 4KB每块
+    char buffer[chunk_size];
+    size_t total_downloaded = 0;
+    
+    while (is_downloading_ && is_playing_) {
+        int bytes_read = http->Read(buffer, chunk_size);
+        if (bytes_read < 0) {
+            ESP_LOGE(TAG, "Failed to read audio data: error code %d", bytes_read);
+            break;
+        }
+        if (bytes_read == 0) {
+            ESP_LOGI(TAG, "Audio stream download completed, total: %d bytes", total_downloaded);
+            break;
+        }
+        
+        // 创建音频数据块
+        HeapCapsPtr chunk_data((uint8_t*)heap_caps_malloc(bytes_read, MALLOC_CAP_SPIRAM));
+        if (!chunk_data) {
+            ESP_LOGE(TAG, "Failed to allocate memory for audio chunk");
+            break;
+        }
+        memcpy(chunk_data.get(), buffer, bytes_read);
+        
+        // 等待缓冲区有空间
+        {
+            std::unique_lock<std::mutex> lock(buffer_mutex_);
+            buffer_cv_.wait(lock, [this] { return buffer_size_ < MAX_BUFFER_SIZE || !is_downloading_; });
+            
+            if (is_downloading_) {
+                // 使用移动语义传递智能指针
+                audio_buffer_.push(AudioChunk(std::move(chunk_data), bytes_read));
+                buffer_size_ += bytes_read;
+                total_downloaded += bytes_read;
+                
+                // 通知播放线程有新数据
+                buffer_cv_.notify_one();
+                
+                if (total_downloaded % (256 * 1024) == 0) {  // 每256KB打印一次进度
+                    ESP_LOGI(TAG, "Downloaded %d bytes, buffer size: %d", total_downloaded, buffer_size_);
+                }
+            }
+        }
+    }
+    
+    http->Close();
+    is_downloading_ = false;
+    
+    // 通知播放线程下载完成
+    {
+        std::lock_guard<std::mutex> lock(buffer_mutex_);
+        buffer_cv_.notify_all();
+    }
+    
+    ESP_LOGI(TAG, "Audio stream download thread finished");
+}
+
+
 
 bool Esp32Music::Download(const std::string &song_name, const std::string &radio_id)
 {
@@ -743,7 +842,7 @@ bool Esp32Music::Download(const std::string &song_name, const std::string &radio
      return false;  // 或者在这里实现正常的歌曲下载逻辑
 }
 
-
+#if 0
 // 流式播放音频数据
 void Esp32Music::PlayAudioStream() {
     ESP_LOGI(TAG, "Starting audio stream playback");
@@ -1026,16 +1125,306 @@ void Esp32Music::PlayAudioStream() {
     is_playing_ = false;
 }
 
+
+#endif 
+
+void Esp32Music::PlayAudioStream() {
+    ESP_LOGI(TAG, "Starting audio stream playback");
+    
+    // 初始化时间跟踪变量
+    current_play_time_ms_ = 0;
+    last_frame_time_ms_ = 0;
+    total_frames_decoded_ = 0;
+    
+    auto codec = Board::GetInstance().GetAudioCodec();
+    if (!codec || !codec->output_enabled()) {
+        ESP_LOGE(TAG, "Audio codec not available or not enabled");
+        is_playing_ = false;
+        return;
+    }
+    
+    if (!mp3_decoder_initialized_) {
+        ESP_LOGE(TAG, "MP3 decoder not initialized");
+        is_playing_ = false;
+        return;
+    }
+    
+    // 等待缓冲区有足够数据开始播放
+    {
+        std::unique_lock<std::mutex> lock(buffer_mutex_);
+        buffer_cv_.wait(lock, [this] { 
+            return buffer_size_ >= MIN_BUFFER_SIZE || (!is_downloading_ && !audio_buffer_.empty()); 
+        });
+    }
+    
+    ESP_LOGI(TAG, "小智开源音乐固件qq交流群:826072986");
+    ESP_LOGI(TAG, "Starting playback with buffer size: %d", buffer_size_);
+    
+    size_t total_played = 0;
+    HeapCapsPtr mp3_input_buffer((uint8_t*)heap_caps_malloc(8192, MALLOC_CAP_SPIRAM));
+    if (!mp3_input_buffer) {
+        ESP_LOGE(TAG, "Failed to allocate MP3 input buffer");
+        is_playing_ = false;
+        return;
+    }
+    
+    int bytes_left = 0;
+    uint8_t* read_ptr = nullptr;
+    
+    // 标记是否已经处理过ID3标签
+    bool id3_processed = false;
+    
+    while (is_playing_) {
+        // 检查设备状态，只有在空闲状态才播放音乐
+        auto& app = Application::GetInstance();
+        DeviceState current_state = app.GetDeviceState();
+        
+        // 等小智把话说完了，变成聆听状态之后，马上转成待机状态，进入音乐播放
+        if (current_state == kDeviceStateListening) {
+            ESP_LOGI(TAG, "Device is in listening state, switching to idle state for music playback");
+            // 切换状态
+            app.ToggleChatState(); // 变成待机状态
+            vTaskDelay(pdMS_TO_TICKS(300));
+            continue;
+        } else if (current_state != kDeviceStateIdle) { // 不是待机状态，就一直卡在这里，不让播放音乐
+            ESP_LOGD(TAG, "Device state is %d, pausing music playback", current_state);
+            // 如果不是空闲状态，暂停播放
+            vTaskDelay(pdMS_TO_TICKS(50));
+            continue;
+        }
+        
+        // 设备状态检查通过，显示当前播放的歌名
+        if (!song_name_displayed_ && !current_song_name_.empty()) {
+            auto& board = Board::GetInstance();
+            auto display = board.GetDisplay();
+            if (display) {
+                // 格式化歌名显示为《歌名》播放中...
+                std::string formatted_song_name = "《" + current_song_name_ + "》播放中...";
+                display->SetMusicInfo(formatted_song_name.c_str());
+                ESP_LOGI(TAG, "Displaying song name: %s", formatted_song_name.c_str());
+                song_name_displayed_ = true;
+            }
+        }
+        
+        // 如果需要更多MP3数据，从缓冲区读取
+        if (bytes_left < 4096) {  // 保持至少4KB数据用于解码
+            AudioChunk chunk;
+            
+            // 从缓冲区获取音频数据
+            {
+                std::unique_lock<std::mutex> lock(buffer_mutex_);
+                if (audio_buffer_.empty()) {
+                    if (!is_downloading_) {
+                        // 下载完成且缓冲区为空，播放结束
+                        ESP_LOGI(TAG, "Playback finished, total played: %d bytes", total_played);
+                        break;
+                    }
+                    // 等待新数据
+                    buffer_cv_.wait(lock, [this] { return !audio_buffer_.empty() || !is_downloading_; });
+                    if (audio_buffer_.empty()) {
+                        continue;
+                    }
+                }
+                
+                // 使用移动语义获取音频块
+                chunk = std::move(audio_buffer_.front());
+                audio_buffer_.pop();
+                buffer_size_ -= chunk.size;
+                
+                // 通知下载线程缓冲区有空间
+                buffer_cv_.notify_one();
+            }
+            
+            // 将新数据添加到MP3输入缓冲区
+            if (chunk.data && chunk.size > 0) {
+                // 移动剩余数据到缓冲区开头
+                if (bytes_left > 0 && read_ptr != mp3_input_buffer.get()) {
+                    memmove(mp3_input_buffer.get(), read_ptr, bytes_left);
+                }
+                
+                // 检查缓冲区空间
+                size_t space_available = 8192 - bytes_left;
+                size_t copy_size = std::min(chunk.size, space_available);
+                
+                // 复制新数据，使用get()获取原始指针
+                memcpy(mp3_input_buffer.get() + bytes_left, chunk.data.get(), copy_size);
+                bytes_left += copy_size;
+                read_ptr = mp3_input_buffer.get();
+                
+                // 检查并跳过ID3标签（仅在开始时处理一次）
+                if (!id3_processed && bytes_left >= 10) {
+                    size_t id3_skip = SkipId3Tag(read_ptr, bytes_left);
+                    if (id3_skip > 0) {
+                        read_ptr += id3_skip;
+                        bytes_left -= id3_skip;
+                        ESP_LOGI(TAG, "Skipped ID3 tag: %u bytes", (unsigned int)id3_skip);
+                    }
+                    id3_processed = true;
+                }
+            }
+        }
+        
+        // 尝试找到MP3帧同步
+        int sync_offset = MP3FindSyncWord(read_ptr, bytes_left);
+        if (sync_offset < 0) {
+            ESP_LOGW(TAG, "No MP3 sync word found, skipping %d bytes", bytes_left);
+            bytes_left = 0;
+            continue;
+        }
+        
+        // 跳过到同步位置
+        if (sync_offset > 0) {
+            read_ptr += sync_offset;
+            bytes_left -= sync_offset;
+        }
+        
+        // 解码MP3帧
+        int16_t pcm_buffer[2304];
+        int decode_result = MP3Decode(mp3_decoder_, &read_ptr, &bytes_left, pcm_buffer, 0);
+        
+        if (decode_result == 0) {
+            // 解码成功，获取帧信息
+            MP3GetLastFrameInfo(mp3_decoder_, &mp3_frame_info_);
+            total_frames_decoded_++;
+            
+            // 基本的帧信息有效性检查，防止除零错误
+            if (mp3_frame_info_.samprate == 0 || mp3_frame_info_.nChans == 0) {
+                ESP_LOGW(TAG, "Invalid frame info: rate=%d, channels=%d, skipping", 
+                        mp3_frame_info_.samprate, mp3_frame_info_.nChans);
+                continue;
+            }
+            
+            // 计算当前帧的持续时间(毫秒)
+            int frame_duration_ms = (mp3_frame_info_.outputSamps * 1000) / 
+                                  (mp3_frame_info_.samprate * mp3_frame_info_.nChans);
+            
+            // 更新当前播放时间
+            current_play_time_ms_ += frame_duration_ms;
+            
+            ESP_LOGD(TAG, "Frame %d: time=%lldms, duration=%dms, rate=%d, ch=%d", 
+                    total_frames_decoded_, current_play_time_ms_, frame_duration_ms,
+                    mp3_frame_info_.samprate, mp3_frame_info_.nChans);
+            
+            // 更新歌词显示
+            int buffer_latency_ms = 600; // 实测调整值
+            UpdateLyricDisplay(current_play_time_ms_ + buffer_latency_ms);
+            
+            // 将PCM数据发送到Application的音频解码队列
+            if (mp3_frame_info_.outputSamps > 0) {
+                int16_t* final_pcm_data = pcm_buffer;
+                int final_sample_count = mp3_frame_info_.outputSamps;
+                std::vector<int16_t> mono_buffer;
+                
+                // 如果是双通道，转换为单通道混合
+                if (mp3_frame_info_.nChans == 2) {
+                    // 双通道转单通道：将左右声道混合
+                    int stereo_samples = mp3_frame_info_.outputSamps;  // 包含左右声道的总样本数
+                    int mono_samples = stereo_samples / 2;  // 实际的单声道样本数
+                    
+                    mono_buffer.resize(mono_samples);
+                    
+                    for (int i = 0; i < mono_samples; ++i) {
+                        // 混合左右声道 (L + R) / 2
+                        int left = pcm_buffer[i * 2];      // 左声道
+                        int right = pcm_buffer[i * 2 + 1]; // 右声道
+                        mono_buffer[i] = (int16_t)((left + right) / 2);
+                    }
+                    
+                    final_pcm_data = mono_buffer.data();
+                    final_sample_count = mono_samples;
+
+                    ESP_LOGD(TAG, "Converted stereo to mono: %d -> %d samples", 
+                            stereo_samples, mono_samples);
+                } else if (mp3_frame_info_.nChans == 1) {
+                    // 已经是单声道，无需转换
+                    ESP_LOGD(TAG, "Already mono audio: %d samples", final_sample_count);
+                } else {
+                    ESP_LOGW(TAG, "Unsupported channel count: %d, treating as mono", 
+                            mp3_frame_info_.nChans);
+                }
+                
+                // 创建AudioStreamPacket
+                AudioStreamPacket packet;
+                packet.sample_rate = mp3_frame_info_.samprate;
+                packet.frame_duration = 60;  // 使用Application默认的帧时长
+                packet.timestamp = 0;
+                
+                // 将int16_t PCM数据转换为uint8_t字节数组
+                size_t pcm_size_bytes = final_sample_count * sizeof(int16_t);
+                packet.payload.resize(pcm_size_bytes);
+                memcpy(packet.payload.data(), final_pcm_data, pcm_size_bytes);
+                
+                ESP_LOGD(TAG, "Sending %d PCM samples (%d bytes, rate=%d, channels=%d->1) to Application", 
+                        final_sample_count, pcm_size_bytes, mp3_frame_info_.samprate, mp3_frame_info_.nChans);
+                
+                // 发送到Application的音频解码队列
+                app.AddAudioData(std::move(packet));
+                total_played += pcm_size_bytes;
+                
+                // 打印播放进度
+                if (total_played % (128 * 1024) == 0) {
+                    ESP_LOGI(TAG, "Played %d bytes, buffer size: %d", total_played, buffer_size_);
+                }
+            }
+            
+        } else {
+            // 解码失败
+            ESP_LOGW(TAG, "MP3 decode failed with error: %d", decode_result);
+            
+            // 跳过一些字节继续尝试
+            if (bytes_left > 1) {
+                read_ptr++;
+                bytes_left--;
+            } else {
+                bytes_left = 0;
+            }
+        }
+    }
+    
+    // 播放结束时清空歌名显示
+    auto& board = Board::GetInstance();
+    auto display = board.GetDisplay();
+    if (display) {
+        display->SetMusicInfo("");  // 清空歌名显示
+        ESP_LOGI(TAG, "Cleared song name display on playback end");
+    }
+
+    // 重置采样率到原始值
+    ResetSampleRate();
+    
+    // 播放结束时保持音频输出启用状态，让Application管理
+    // 不在这里禁用音频输出，避免干扰其他音频功能
+    ESP_LOGI(TAG, "Audio stream playback finished, total played: %d bytes", total_played);
+    
+    is_playing_ = false;
+}
+
+
 // 清空音频缓冲区
+// void Esp32Music::ClearAudioBuffer() {
+//     std::lock_guard<std::mutex> lock(buffer_mutex_);
+    
+//     while (!audio_buffer_.empty()) {
+//         AudioChunk chunk = audio_buffer_.front();
+//         audio_buffer_.pop();
+//         if (chunk.data) {
+//             heap_caps_free(chunk.data);
+//         }
+//     }
+    
+//     buffer_size_ = 0;
+//     ESP_LOGI(TAG, "Audio buffer cleared");
+// }
+
+
 void Esp32Music::ClearAudioBuffer() {
     std::lock_guard<std::mutex> lock(buffer_mutex_);
     
     while (!audio_buffer_.empty()) {
-        AudioChunk chunk = audio_buffer_.front();
+        // 使用移动语义获取音频块
+        AudioChunk chunk = std::move(audio_buffer_.front());
         audio_buffer_.pop();
-        if (chunk.data) {
-            heap_caps_free(chunk.data);
-        }
+        // chunk离开作用域时，其析构函数会自动释放内存
     }
     
     buffer_size_ = 0;

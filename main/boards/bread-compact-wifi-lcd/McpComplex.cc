@@ -21,6 +21,10 @@ struct CJsonDeleter {
 // 使用模板别名定义 cJSON 智能指针
 using CJsonPtr = ManagedPtr<cJSON, CJsonDeleter>;
 
+
+
+
+
 bool McpComplex::RefreshFollowerCount()
 {
     if (uid_.empty())
@@ -102,12 +106,16 @@ bool McpComplex::RefreshFollowerCount()
     return true;
 }
 
+
+
 bool McpComplex::get_hitokoto()
 {
     refresh_in_progress_ = true;
     auto& board = Board::GetInstance();
     auto network = board.GetNetwork();
     auto http = network->CreateHttp(0);
+
+    // HttpPtr http(network->CreateHttp(0));  // 使用智能指针管理 HTTP 对象
 
     std::string url = "https://v1.hitokoto.cn/";
     http->SetHeader("User-Agent", "Mozilla/5.0");
@@ -145,6 +153,9 @@ bool McpComplex::get_hitokoto()
     refresh_in_progress_ = false;
     return true;
 }
+
+
+
 
 bool McpComplex::get_note()
 {

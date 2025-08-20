@@ -16,9 +16,11 @@
 #include <cstring> // 添加strcmp函数的声明
 #include <lvgl.h>
 #include "esp_lcd_touch_ft5x06.h"
+#include <esp_lvgl_port.h>
 #include "esp_lcd_st7796.h"
 #include "aw9523.h"
 #include "McpComplex.h"
+#include "display.h"
 
 #include <esp_timer.h>
 
@@ -26,6 +28,20 @@
 
 LV_FONT_DECLARE(font_puhui_16_4);
 LV_FONT_DECLARE(font_awesome_16_4);
+
+static void scr_main_event_cb(lv_event_t *e)
+{
+    lv_event_code_t event = lv_event_get_code(e);
+    auto &board = Board::GetInstance();
+    auto display = board.GetDisplay();
+    auto &app = Application::GetInstance();
+
+    if (event == LV_EVENT_CLICKED)
+    {
+        ESP_LOGI(TAG, "Touch pressed event detected");
+        app.ToggleChatState();
+    }
+}
 
 // 在waveshare_amoled_1_8类之前添加新的显示类
 class CustomLcdDisplay : public SpiLcdDisplay
@@ -95,6 +111,7 @@ public:
         lv_obj_set_style_bg_color(screen, lv_color_black(), 0);
         lv_obj_set_style_text_font(screen, &font_puhui_16_4, 0);
         lv_obj_set_style_text_color(screen, lv_color_white(), 0);
+        
 
         /* Container */
         container_ = lv_obj_create(screen);
@@ -103,6 +120,7 @@ public:
         lv_obj_set_style_pad_all(container_, 0, 0);
         lv_obj_set_style_border_width(container_, 0, 0);
         lv_obj_set_style_pad_row(container_, 0, 0);
+        lv_obj_add_event_cb(container_, scr_main_event_cb, LV_EVENT_CLICKED, NULL);
 
         /* Status bar */
         status_bar_ = lv_obj_create(container_);
@@ -278,6 +296,25 @@ private:
     Button boot_button_;
     esp_lcd_touch_handle_t touch_handle = nullptr;
 
+    // 触摸事件回调函数
+    // static void touch_callback(lv_event_t *e);
+
+    // // 触摸事件处理任务
+    // static void touch_task(void *user_data);
+
+    // 任务句柄
+    TaskHandle_t touch_task_handle_ = nullptr;
+
+    struct TouchPoint
+    {
+        uint16_t x;
+        uint16_t y;
+        bool pressed;
+    };
+
+    // 触摸数据队列
+    QueueHandle_t touch_queue_ = nullptr;
+
     void InitializeI2c()
     {
         // Initialize I2C peripheral
@@ -395,9 +432,11 @@ private:
             }
             app.ToggleChatState(); });
     }
-
+#if 0
     void InitializeFt5x06Touch()
     {
+        esp_lcd_touch_handle_t tp= nullptr;
+        
         const esp_lcd_touch_config_t tp_cfg = {
             .x_max = DISPLAY_WIDTH,
             .y_max = DISPLAY_HEIGHT,
@@ -434,6 +473,144 @@ private:
         ESP_ERROR_CHECK(esp_lcd_touch_new_i2c_ft5x06(tp_io_handle, &tp_cfg, &touch_handle));
 
         ESP_LOGI(TAG, "bsp touch controller handle address: %p", touch_handle);
+
+        assert(tp);
+
+        /* Add touch input (for selected screen) */
+        const lvgl_port_touch_cfg_t touch_cfg = {
+            .disp = lv_display_get_default(), 
+            .handle = tp,
+        };
+
+        lvgl_port_add_touch(&touch_cfg);
+    }
+#endif
+
+    static void touch_callback(lv_event_t *e)
+    {
+        lv_indev_data_t *data = (lv_indev_data_t *)lv_event_get_param(e);
+        if (data->state == LV_INDEV_STATE_PRESSED)
+        {
+            // 添加调试日志
+            ESP_LOGI(TAG, "Touch pressed event detected");
+            // QmsdAd35 *board = static_cast<QmsdAd35 *>(e->user_data);
+            QmsdAd35 *board = static_cast<QmsdAd35 *>(lv_event_get_user_data(e));
+            if (!board)
+            {
+                ESP_LOGI(TAG, "Touch pressed event detected");
+                return;
+            }
+
+            // 触摸按下，发送触摸坐标到任务
+            TouchPoint point = {
+                .x = static_cast<uint16_t>(data->point.x > 0 ? data->point.x : 0),
+                .y = static_cast<uint16_t>(data->point.y > 0 ? data->point.y : 0),
+                .pressed = true};
+            // 添加调试日志
+            ESP_LOGI(TAG, "Touch point: x=%d, y=%d", point.x, point.y);
+            // 通过队列发送触摸数据
+            // QmsdAd35 *board = static_cast<QmsdAd35 *>(this);
+            // 通过队列发送触摸数据
+            if (board->touch_queue_)
+            {
+                if (xQueueSend(board->touch_queue_, &point, 0) != pdTRUE)
+                {
+                    ESP_LOGE(TAG, "Failed to send touch point to queue");
+                }
+                else
+                {
+                    ESP_LOGI(TAG, "Touch point sent to queue successfully");
+                }
+            }
+            else
+            {
+                ESP_LOGE(TAG, "Touch queue is not initialized");
+            }
+        }
+    }
+
+    // 触摸任务实现
+    static void touch_task(void *user_data)
+    {
+        QmsdAd35 *board = static_cast<QmsdAd35 *>(user_data);
+        TouchPoint point;
+        auto &app = Application::GetInstance();
+
+        while (true)
+        {
+            if (xQueueReceive(board->touch_queue_, &point, portMAX_DELAY))
+            {
+                if (point.pressed)
+                {
+                    ESP_LOGI(TAG, "Touch detected at (%d, %d)", point.x, point.y);
+
+                    if (app.GetDeviceState() == kDeviceStateStarting &&
+                        !WifiStation::GetInstance().IsConnected())
+                    {
+                        board->ResetWifiConfiguration();
+                    }
+                    else
+                    {
+                        app.ToggleChatState();
+                    }
+
+                    // 在这里添加你的特定任务逻辑
+                    // // 例如：
+                    // if(point.x < 100 && point.y < 100) {
+                    //     // 左上角区域触摸
+                    //     board->HandleTopLeftTouch();
+                    // } else if(point.x > DISPLAY_WIDTH - 100 && point.y < 100) {
+                    //     // 右上角区域触摸
+                    //     board->HandleTopRightTouch();
+                    // }
+                    // 可以添加更多区域检测
+                }
+            }
+        }
+    }
+
+    void InitializeTouch()
+    {
+        esp_lcd_touch_handle_t tp = nullptr;
+        esp_lcd_touch_config_t tp_cfg = {
+            .x_max = DISPLAY_WIDTH,
+            .y_max = DISPLAY_HEIGHT,
+            .rst_gpio_num = EXAMPLE_PIN_NUM_TOUCH_RST,
+            .int_gpio_num = EXAMPLE_PIN_NUM_TOUCH_INT,
+            .levels = {
+                .reset = 0,
+                .interrupt = 0,
+            },
+            .flags = {
+                .swap_xy = DISPLAY_SWAP_XY,
+                .mirror_x = DISPLAY_MIRROR_X,
+                .mirror_y = DISPLAY_MIRROR_Y,
+            },
+            .user_data = this};
+        esp_lcd_panel_io_handle_t tp_io_handle = NULL;
+        esp_lcd_panel_io_i2c_config_t tp_io_config = ESP_LCD_TOUCH_IO_I2C_FT5x06_CONFIG();
+        tp_io_config.scl_speed_hz = 400000;
+
+        esp_lcd_new_panel_io_i2c(i2c_bus_, &tp_io_config, &tp_io_handle);
+        esp_lcd_touch_new_i2c_ft5x06(tp_io_handle, &tp_cfg, &tp);
+        assert(tp);
+
+        /* Add touch input (for selected screen) */
+        const lvgl_port_touch_cfg_t touch_cfg = {
+            .disp = lv_display_get_default(),            
+            .handle = tp,
+        };
+
+        lvgl_port_add_touch(&touch_cfg);
+
+        // lv_indev_t *display_indev_ = lvgl_port_add_touch(&touch_cfg);
+        // lv_indev_add_event_cb(display_indev_, touch_callback, LV_EVENT_VALUE_CHANGED, this);
+
+        // // 创建触摸数据队列
+        // touch_queue_ = xQueueCreate(10, sizeof(TouchPoint));
+
+        // // 创建触摸任务
+        // xTaskCreate(touch_task, "touch_task", 4096, this, 5, &touch_task_handle_);
     }
 
     void InitializeSt7796uDisplay()
@@ -521,12 +698,11 @@ private:
     // 物联网初始化，添加对 AI 可见设备
     void InitializeIot()
     {
-    //     auto &thing_manager = iot::ThingManager::GetInstance();
-    //     thing_manager.AddThing(iot::CreateThing("Speaker"));
+        //     auto &thing_manager = iot::ThingManager::GetInstance();
+        //     thing_manager.AddThing(iot::CreateThing("Speaker"));
         // thing_manager.AddThing(iot::CreateThing("Backlight"));
         // thing_manager.AddThing(iot::CreateThing("Lamp"));
         new McpComplex();
-       
     }
 
 public:
@@ -535,8 +711,10 @@ public:
         InitializeI2c();
         I2cDetect();
         InitializeAw9523();
-        InitializeFt5x06Touch();
+
         InitializeSt7796uDisplay();
+        // InitializeFt5x06Touch();
+        InitializeTouch();
         InitializeButtons();
         InitializeIot();
     }
