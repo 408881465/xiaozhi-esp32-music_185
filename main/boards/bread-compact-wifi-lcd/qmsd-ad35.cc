@@ -32,8 +32,8 @@ LV_FONT_DECLARE(font_awesome_16_4);
 static void scr_main_event_cb(lv_event_t *e)
 {
     lv_event_code_t event = lv_event_get_code(e);
-    auto &board = Board::GetInstance();
-    auto display = board.GetDisplay();
+    // auto &board = Board::GetInstance();
+    // auto display = board.GetDisplay();
     auto &app = Application::GetInstance();
 
     if (event == LV_EVENT_CLICKED)
@@ -132,6 +132,8 @@ public:
         lv_obj_set_style_pad_all(status_bar_, 0, 0);
         lv_obj_set_style_border_width(status_bar_, 0, 0);
         lv_obj_set_style_pad_column(status_bar_, 4, 0);
+        lv_obj_add_flag(status_bar_, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(status_bar_, scr_main_event_cb, LV_EVENT_CLICKED, NULL);
 
         /* Content */
         content_ = lv_obj_create(container_);
@@ -419,7 +421,7 @@ private:
             }
             app.ToggleChatState(); });
     }
-#if 1
+#if 0
     void InitializeFt5x06Touch()
     {
         // esp_lcd_touch_handle_t tp= nullptr;
@@ -461,12 +463,12 @@ private:
 
         ESP_LOGI(TAG, "bsp touch controller handle address: %p", touch_handle);
 
-        assert(tp);
+        assert(touch_handle);
 
         /* Add touch input (for selected screen) */
         const lvgl_port_touch_cfg_t touch_cfg = {
             .disp = lv_display_get_default(), 
-            .handle = tp,
+            .handle = touch_handle,
         };
 
         lvgl_port_add_touch(&touch_cfg);
@@ -478,7 +480,7 @@ private:
 
     // 触摸任务实现
 
-#if 0
+#if 1
     void InitializeTouch()
     {
         esp_lcd_touch_handle_t tp = nullptr;
@@ -623,8 +625,8 @@ public:
         InitializeAw9523();
 
         InitializeSt7796uDisplay();
-        InitializeFt5x06Touch();
-        // InitializeTouch();
+        // InitializeFt5x06Touch();
+        InitializeTouch();
         InitializeButtons();
         InitializeIot();
     }
