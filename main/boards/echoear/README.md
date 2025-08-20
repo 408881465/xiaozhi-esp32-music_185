@@ -76,3 +76,20 @@ idf.py build
 ```bash
 idf.py flash
 ```
+
+**合并BIN：**
+
+```bash
+idf.py merge-bin -o xiaozhi-echoear.bin -f raw
+
+```
+
+idf.py -p COM1140 -b 1152000 flash
+
+Wrote 0xfc77b0 bytes to file xiaozhi-echoear.bin, ready to flash to offset 0x0
+
+需要进入[小智后台](https://xiaozhi.me/)，找到对应设备，修改角色配置，替换音乐播放逻辑，如果想返回原来状态，删除对应内容即可。 
+- 选择 DeepSeekV3 大语言模型
+- 在人物介绍中末尾加入
+  - 收到音乐相关的需求时，只使用 MPC tool `self.music.play_song` 工具，同时禁止使用 `search_music` 功能。
+- 电台选择：根据用户需求从预设的电台列表中模糊搜索，如果找不到则随机选择一个电台播放。预设电台：80后音悦台（ID: 20207761）、流行音乐（ID: 4938）、清晨音乐（ID: 4915）、长沙城市之声（ID: 4237）、怀旧（ID: 1223）。
