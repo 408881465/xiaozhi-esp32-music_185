@@ -30,72 +30,39 @@
 
 LV_FONT_DECLARE(font_puhui_20_4);
 LV_FONT_DECLARE(font_awesome_20_4);
+
 LV_FONT_DECLARE(font_puhui_14_1);
 LV_FONT_DECLARE(font_awesome_14_1);
+LV_FONT_DECLARE(font_puhui_16_4);
+LV_FONT_DECLARE(font_awesome_16_4);
 
 class CustomLcdDisplay : public SpiLcdDisplay
 {
+
 private:
-    lv_obj_t *text_box_container;
-    lv_obj_t *lightSensor_label_;
-    lv_obj_t *temp_hum_data_label_;
-    lv_obj_t *sdcard_label_;
-    bool is_visible_ = false; // 记录显示状态
+    lv_obj_t *time_label_ = nullptr;
+    lv_style_t style_user;
+    lv_style_t style_assistant;
+    std::vector<lv_obj_t *> labelContainer; // 存储 label 指针的容器
+    lv_anim_t anim[3];
 
-    void CreateTextBox()
+    void RemoveOldestLabel()
     {
-        DisplayLockGuard lock(this);
+        if (!labelContainer.empty())
+        {
+            lv_obj_t *oldestLabel = labelContainer.front();
+            labelContainer.erase(labelContainer.begin()); // 从容器中移除最早的 label 指针
 
-        // 创建文本框区域容器，改为纵向布局
-        auto screen1 = lv_screen_active();
-        lv_obj_set_style_text_font(screen1, fonts_.text_font, 0);
-        lv_obj_set_style_text_color(screen1, current_theme_.text, 0);
-        lv_obj_set_style_bg_color(screen1, current_theme_.background, 0);
-
-        text_box_container = lv_obj_create(screen1);
-        lv_obj_set_size(text_box_container, width_, height_ * 0.25); // 增加容器高度以容纳三行
-        lv_obj_align(text_box_container, LV_ALIGN_BOTTOM_MID, 0, -5);
-        lv_obj_set_style_bg_color(text_box_container, current_theme_.chat_background, 0);
-        lv_obj_set_style_border_width(text_box_container, 1, 0);
-        lv_obj_set_style_border_color(text_box_container, current_theme_.border, 0);
-        lv_obj_set_style_radius(text_box_container, 8, 0);
-        lv_obj_set_flex_flow(text_box_container, LV_FLEX_FLOW_COLUMN); // 改为纵向布局
-        lv_obj_set_style_pad_all(text_box_container, 5, 0);
-        lv_obj_set_scrollbar_mode(text_box_container, LV_SCROLLBAR_MODE_OFF);
-        // lv_obj_add_flag(text_box_container, LV_OBJ_FLAG_HIDDEN);
-
-        // 创建温湿度数据显示标签 - 第一行
-        temp_hum_data_label_ = lv_label_create(text_box_container);
-        lv_label_set_text(temp_hum_data_label_, "--.--°C --.--%");
-        // lv_obj_set_style_text_color(temp_hum_data_label_, current_theme_.text, 0);
-        lv_obj_set_style_text_color(temp_hum_data_label_, LV_COLOR_MAKE(0xFF, 0x00, 0x00), 0);
-        lv_obj_set_style_text_font(temp_hum_data_label_, &font_puhui_14_1, 0);
-        lv_obj_set_width(temp_hum_data_label_, width_ * 0.9);         // 占满容器宽度
-        lv_obj_align(temp_hum_data_label_, LV_ALIGN_TOP_LEFT, 10, 5); // 顶部左侧
-
-        // 创建加速度数据显示标签 - 第二行
-        lightSensor_label_ = lv_label_create(text_box_container);
-        lv_label_set_text(lightSensor_label_, "0.00 0.00 0.00");
-        lv_obj_set_style_text_color(lightSensor_label_, current_theme_.text, 0);
-        lv_obj_set_style_text_font(lightSensor_label_, &font_puhui_14_1, 0);
-        lv_obj_set_width(lightSensor_label_, width_ * 0.9);         // 占满容器宽度
-        lv_obj_align(lightSensor_label_, LV_ALIGN_TOP_LEFT, 10, 5); // 顶部左侧，由布局自动排列
-
-        // 创建SD卡状态显示标签 - 第三行
-        sdcard_label_ = lv_label_create(text_box_container);
-        lv_label_set_text(sdcard_label_, "等待检测SD卡");
-        lv_obj_set_style_text_color(sdcard_label_, current_theme_.text, 0);
-        lv_obj_set_style_text_font(sdcard_label_, &font_puhui_14_1, 0);
-        lv_obj_set_width(sdcard_label_, width_ * 0.9);         // 占满容器宽度
-        lv_obj_align(sdcard_label_, LV_ALIGN_TOP_LEFT, 10, 5); // 顶部左侧，由布局自动排列
-
-        // 为容器设置内边距，使三行之间有间隔
-        lv_obj_set_style_pad_row(text_box_container, 1, 0); // 行间距
+            lv_obj_t *label = lv_obj_get_child(oldestLabel, 0);
+            lv_obj_del(label);
+            lv_obj_del(oldestLabel); // 删除 lvgl 对象
+        }
     }
 
 public:
+    virtual void ShowImageFromBuffer(const void *data, size_t size);
     CustomLcdDisplay(esp_lcd_panel_io_handle_t io_handle,
-                     esp_lcd_panel_handle_t panel_handle,
+                     esp_lcd_panel_handle_t panel_handle,                     
                      int width,
                      int height,
                      int offset_x,
@@ -106,82 +73,382 @@ public:
         : SpiLcdDisplay(io_handle, panel_handle,
                         width, height, offset_x, offset_y, mirror_x, mirror_y, swap_xy,
                         {
-                            .text_font = &font_puhui_20_4,
-                            .icon_font = &font_awesome_20_4,
-                            .emoji_font = font_emoji_64_init(),
+                            .text_font = &font_puhui_16_4,
+                            .icon_font = &font_puhui_16_4,
+                            .emoji_font = font_emoji_32_init(),
                         })
     {
+        // DisplayLockGuard lock(this);
+        // lv_obj_set_style_pad_left(status_bar_, LV_HOR_RES * 0.1, 0);
+        // lv_obj_set_style_pad_right(status_bar_, LV_HOR_RES * 0.1, 0);
+        SetupUI();
+    }
+    static void set_width(void *var, int32_t v)
+    {
+        lv_obj_set_width((lv_obj_t *)var, v);
+    }
+
+    static void set_height(void *var, int32_t v)
+    {
+        lv_obj_set_height((lv_obj_t *)var, v);
+    }
+
+    virtual void SetupUI()
+    {
         DisplayLockGuard lock(this);
 
-        // 在父类UI初始化后添加文本框
-        if (container_ != nullptr)
+        ESP_LOGI(TAG, "Custom_SetupUI");
+        auto screen = lv_disp_get_scr_act(lv_disp_get_default());
+        lv_obj_set_style_bg_color(screen, lv_color_black(), 0);
+        lv_obj_set_style_text_font(screen, &font_puhui_16_4, 0);
+        lv_obj_set_style_text_color(screen, lv_color_white(), 0);
+        
+
+        /* Container */
+        container_ = lv_obj_create(screen);
+        lv_obj_set_size(container_, LV_HOR_RES, LV_VER_RES);
+        lv_obj_set_flex_flow(container_, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_all(container_, 0, 0);
+        lv_obj_set_style_border_width(container_, 0, 0);
+        lv_obj_set_style_pad_row(container_, 0, 0);
+        // lv_obj_add_flag(container_, LV_OBJ_FLAG_CLICKABLE);
+        // lv_obj_add_event_cb(container_, scr_main_event_cb, LV_EVENT_CLICKED, NULL);
+
+        /* Status bar */
+        status_bar_ = lv_obj_create(container_);
+        lv_obj_set_size(status_bar_, LV_HOR_RES, 48);
+        lv_obj_set_style_radius(status_bar_, 0, 0);
+
+        /* Status bar */
+        lv_obj_set_style_pad_all(status_bar_, 0, 0);
+        lv_obj_set_style_border_width(status_bar_, 0, 0);
+        lv_obj_set_style_pad_column(status_bar_, 4, 0);
+        // lv_obj_add_flag(status_bar_, LV_OBJ_FLAG_CLICKABLE);
+        // lv_obj_add_event_cb(status_bar_, scr_main_event_cb, LV_EVENT_CLICKED, NULL);
+
+        /* Content */
+        content_ = lv_obj_create(container_);
+        lv_obj_set_scrollbar_mode(content_, LV_SCROLLBAR_MODE_ACTIVE);
+        lv_obj_set_style_radius(content_, 0, 0);
+        lv_obj_set_width(content_, LV_HOR_RES);
+        lv_obj_set_flex_grow(content_, 1);
+
+        /* Content */
+        lv_obj_set_flex_flow(content_, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(content_, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+        lv_obj_set_style_pad_all(content_, 0, 0);
+        lv_obj_set_style_border_width(content_, 1, 0);
+
+        network_label_ = lv_label_create(status_bar_);
+        lv_label_set_text(network_label_, "");
+        lv_obj_set_style_text_font(network_label_, &font_awesome_16_4, 0);
+        lv_obj_align_to(network_label_, status_bar_, LV_ALIGN_LEFT_MID, 40, 0);
+
+        notification_label_ = lv_label_create(status_bar_);
+        lv_obj_set_flex_grow(notification_label_, 1);
+        lv_obj_set_style_text_align(notification_label_, LV_TEXT_ALIGN_CENTER, 0);
+        lv_label_set_text(notification_label_, "通知");
+        lv_obj_add_flag(notification_label_, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_center(notification_label_);
+
+        status_label_ = lv_label_create(status_bar_);
+        lv_obj_set_flex_grow(status_label_, 1);
+        lv_label_set_text(status_label_, "正在初始化");
+        lv_obj_set_style_text_align(status_label_, LV_TEXT_ALIGN_CENTER, 0);
+        // lv_obj_set_style_text_color(status_label_, lv_color_make(0, 255, 0), 0);
+        lv_obj_center(status_label_);
+
+        emotion_label_ = lv_label_create(status_bar_);
+        lv_obj_set_style_text_font(emotion_label_, &font_awesome_16_4, 0);
+        lv_label_set_text(emotion_label_, FONT_AWESOME_AI_CHIP);
+        lv_obj_align_to(emotion_label_, status_bar_, LV_ALIGN_RIGHT_MID, -40, -6);
+
+        mute_label_ = lv_label_create(status_bar_);
+        lv_label_set_text(mute_label_, "");
+        lv_obj_set_style_text_font(mute_label_, &font_awesome_16_4, 0);
+
+        // battery_label_ = lv_label_create(status_bar_);
+        // lv_label_set_text(battery_label_, "");
+        // lv_obj_set_style_text_font(battery_label_, &font_awesome_16_4, 0);
+        // lv_obj_align_to(battery_label_, status_bar_, LV_ALIGN_RIGHT_MID, -40, 0);
+
+        // 初始化聊天框的风格
+        lv_style_init(&style_user);
+        lv_style_set_radius(&style_user, 5);
+        lv_style_set_bg_opa(&style_user, LV_OPA_COVER);
+        lv_style_set_border_width(&style_user, 2);
+        lv_style_set_border_color(&style_user, lv_color_hex(0));
+        lv_style_set_pad_all(&style_user, 10);
+
+        lv_style_set_text_color(&style_user, lv_color_hex(0xffffff));
+        lv_style_set_bg_color(&style_user, lv_color_hex(0x00B050));
+
+        lv_style_init(&style_assistant);
+        lv_style_set_radius(&style_assistant, 5);
+        lv_style_set_bg_opa(&style_assistant, LV_OPA_COVER);
+        lv_style_set_border_width(&style_assistant, 2);
+        lv_style_set_border_color(&style_assistant, lv_color_hex(0));
+        lv_style_set_pad_all(&style_assistant, 10);
+
+        lv_style_set_text_color(&style_assistant, lv_color_hex(0));
+        // lv_style_set_bg_color(&style_assistant, lv_color_hex(0xE0E0E0));
+        // lv_style_set_bg_color(&style_assistant, lv_color_hex(0xE0E0E0));
+        lv_style_set_bg_color(&style_assistant, lv_color_hex(0xFFD1DC));
+
+        DisplayLockGuard unlock(this);
+    }
+
+    virtual void SetChatMessage(const char *role, const char *content) override
+    {
+        ESP_LOGI(TAG, "SET CHAT MESSAGE");
+        if (content != nullptr && *content == '\0')
+            return;
+
+        std::stringstream ss;
+        ss << "role: " << role << ", content: " << content << std::endl;
+        std::string logMessage = ss.str();
+
+        // auto& board = static_cast<waveshare_amoled_1_8&>(Board::GetInstance());
+        // auto sdcard = board.GetSdcard();
+        // sdcard->Write("/sdcard/log.txt", logMessage.c_str());
+
+        DisplayLockGuard lock(this);
+
+        if (labelContainer.size() >= 5)
         {
-            CreateTextBox();
+            RemoveOldestLabel(); // 当 label 数量达到 10 时移除最早的
         }
-    }
 
-    // 更新加速度显示
-    // void SetAccelerationText(const char* text) {
-    //     DisplayLockGuard lock(this);
-    //     if (accel_label_ != nullptr) {
-    //         lv_label_set_text(accel_label_, text);
-    //     }
-    // }
+        lv_obj_t *container = lv_obj_create(content_);
+        lv_obj_set_scrollbar_mode(container, LV_SCROLLBAR_MODE_OFF);
+        lv_obj_set_style_radius(container, 0, 0);
+        lv_obj_set_style_border_width(container, 0, 0);
+        lv_obj_set_width(container, LV_HOR_RES - 2);
+        lv_obj_set_style_pad_all(container, 0, 0);
 
-    // 更新温湿度显示
-    void SetAht20SensoryText(float temp, float hum)
-    {
-        DisplayLockGuard lock(this);
-        if (temp_hum_data_label_ != nullptr)
+        lv_obj_t *label = lv_label_create(container);
+        lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
+
+        if (strcmp(role, "user") == 0)
         {
-            char buffer[60];
-            sprintf(buffer, "温度:%.2f°C,湿度:%.2f%%", temp, hum);
-
-            lv_label_set_text(temp_hum_data_label_, buffer);
+            lv_obj_add_style(label, &style_user, 0);
+            lv_obj_align(label, LV_ALIGN_RIGHT_MID, -2, 0);
         }
-    }
-    void SetLightSensorText(uint16_t vis, uint16_t red)
-    {
-        DisplayLockGuard lock(this);
-        if (temp_hum_data_label_ != nullptr)
+        else
         {
-            char buffer[60];
-            sprintf(buffer, "可见光:%d,红外光:%d", vis, red);
-
-            lv_label_set_text(lightSensor_label_, buffer);
+            lv_obj_add_style(label, &style_assistant, 0);
+            lv_obj_align(label, LV_ALIGN_LEFT_MID, 2, 0);
         }
-    }
+        lv_obj_set_style_text_font(label, &font_puhui_16_4, 0);
+        lv_label_set_text(label, content);
 
-    // 更新sd卡显示
-    // void SetSDcardText(const char* text) {
-    //     DisplayLockGuard lock(this);
-    //     if (sdcard_label_ != nullptr) {
-    //         lv_label_set_text(sdcard_label_, text);
-    //     }
-    // }
+        lv_obj_set_style_pad_all(label, 5, LV_PART_MAIN);
 
-    // 显示传感器信息
-    void Show()
-    {
-        DisplayLockGuard lock(this);
-        lv_obj_clear_flag(text_box_container, LV_OBJ_FLAG_HIDDEN);
-        is_visible_ = true;
-    }
+        lv_obj_update_layout(label);
+        ESP_LOGI(TAG, "Label Width: %ld-%ld", lv_obj_get_width(label), (LV_HOR_RES - 2));
+        if (lv_obj_get_width(label) >= (LV_HOR_RES - 2))
+            lv_obj_set_width(label, (LV_HOR_RES - 2));
+        lv_obj_scroll_to_view(container, LV_ANIM_ON);
 
-    // 隐藏传感器信息
-    void Hide()
-    {
-        DisplayLockGuard lock(this);
-        lv_obj_add_flag(text_box_container, LV_OBJ_FLAG_HIDDEN);
-        is_visible_ = false;
-    }
+        for (size_t i = 0; i < 2; i++)
+        {
+            lv_anim_init(&anim[i]);
+            lv_anim_set_var(&anim[i], label);
+            lv_anim_set_early_apply(&anim[i], false);
+            lv_anim_set_path_cb(&anim[i], lv_anim_path_overshoot);
+            lv_anim_set_time(&anim[i], 300);
+            lv_anim_set_delay(&anim[i], 200);
+        }
+        lv_anim_set_values(&anim[0], 0, lv_obj_get_width(label));
+        lv_anim_set_exec_cb(&anim[0], (lv_anim_exec_xcb_t)set_width);
+        lv_anim_start(&anim[0]);
 
-    // 查询显示状态
-    bool IsVisible() const
-    {
-        return is_visible_;
+        lv_anim_set_values(&anim[1], 0, lv_obj_get_height(label));
+        lv_anim_set_exec_cb(&anim[1], (lv_anim_exec_xcb_t)set_height);
+        lv_anim_start(&anim[1]);
+
+        lv_obj_set_width(label, 0);
+        lv_obj_set_height(label, 0);
+
+        lv_anim_init(&anim[2]);
+        lv_anim_set_var(&anim[2], container);
+        lv_anim_set_early_apply(&anim[2], true);
+        lv_anim_set_path_cb(&anim[2], lv_anim_path_overshoot);
+        lv_anim_set_time(&anim[2], 200);
+        lv_anim_set_values(&anim[2], 0, lv_obj_get_height(label));
+        lv_anim_set_exec_cb(&anim[2], (lv_anim_exec_xcb_t)set_height);
+        lv_anim_start(&anim[2]);
+
+        labelContainer.push_back(container); // 将新创建的 container 加入容器
     }
 };
+void CustomLcdDisplay::ShowImageFromBuffer(const void *data, size_t size)
+{
+    DisplayLockGuard lock(this);
+
+    // 清理旧图片（如有）
+    static lv_obj_t *last_img = nullptr;
+    if (last_img)
+    {
+        lv_obj_del(last_img);
+        last_img = nullptr;
+    }
+
+    // 创建 LVGL 图片对象
+    last_img = lv_img_create(lv_scr_act());
+    lv_img_set_src(last_img, data); // LVGL 8.x/9.x 支持 JPEG/GIF 内存图片
+    lv_obj_center(last_img);
+}
+
+// class CustomLcdDisplay : public SpiLcdDisplay
+// {
+// private:
+//     lv_obj_t *text_box_container;
+//     lv_obj_t *lightSensor_label_;
+//     lv_obj_t *temp_hum_data_label_;
+//     lv_obj_t *sdcard_label_;
+//     bool is_visible_ = false; // 记录显示状态
+
+//     void CreateTextBox()
+//     {
+//         DisplayLockGuard lock(this);
+
+//         // 创建文本框区域容器，改为纵向布局
+//         auto screen1 = lv_screen_active();
+//         lv_obj_set_style_text_font(screen1, fonts_.text_font, 0);
+//         lv_obj_set_style_text_color(screen1, current_theme_.text, 0);
+//         lv_obj_set_style_bg_color(screen1, current_theme_.background, 0);
+
+//         text_box_container = lv_obj_create(screen1);
+//         lv_obj_set_size(text_box_container, width_, height_ * 0.25); // 增加容器高度以容纳三行
+//         lv_obj_align(text_box_container, LV_ALIGN_BOTTOM_MID, 0, -5);
+//         lv_obj_set_style_bg_color(text_box_container, current_theme_.chat_background, 0);
+//         lv_obj_set_style_border_width(text_box_container, 1, 0);
+//         lv_obj_set_style_border_color(text_box_container, current_theme_.border, 0);
+//         lv_obj_set_style_radius(text_box_container, 8, 0);
+//         lv_obj_set_flex_flow(text_box_container, LV_FLEX_FLOW_COLUMN); // 改为纵向布局
+//         lv_obj_set_style_pad_all(text_box_container, 5, 0);
+//         lv_obj_set_scrollbar_mode(text_box_container, LV_SCROLLBAR_MODE_OFF);
+//         // lv_obj_add_flag(text_box_container, LV_OBJ_FLAG_HIDDEN);
+
+//         // 创建温湿度数据显示标签 - 第一行
+//         temp_hum_data_label_ = lv_label_create(text_box_container);
+//         lv_label_set_text(temp_hum_data_label_, "--.--°C --.--%");
+//         // lv_obj_set_style_text_color(temp_hum_data_label_, current_theme_.text, 0);
+//         lv_obj_set_style_text_color(temp_hum_data_label_, LV_COLOR_MAKE(0xFF, 0x00, 0x00), 0);
+//         lv_obj_set_style_text_font(temp_hum_data_label_, &font_puhui_14_1, 0);
+//         lv_obj_set_width(temp_hum_data_label_, width_ * 0.9);         // 占满容器宽度
+//         lv_obj_align(temp_hum_data_label_, LV_ALIGN_TOP_LEFT, 10, 5); // 顶部左侧
+
+//         // 创建加速度数据显示标签 - 第二行
+//         lightSensor_label_ = lv_label_create(text_box_container);
+//         lv_label_set_text(lightSensor_label_, "0.00 0.00 0.00");
+//         lv_obj_set_style_text_color(lightSensor_label_, current_theme_.text, 0);
+//         lv_obj_set_style_text_font(lightSensor_label_, &font_puhui_14_1, 0);
+//         lv_obj_set_width(lightSensor_label_, width_ * 0.9);         // 占满容器宽度
+//         lv_obj_align(lightSensor_label_, LV_ALIGN_TOP_LEFT, 10, 5); // 顶部左侧，由布局自动排列
+
+//         // 创建SD卡状态显示标签 - 第三行
+//         sdcard_label_ = lv_label_create(text_box_container);
+//         lv_label_set_text(sdcard_label_, "等待检测SD卡");
+//         lv_obj_set_style_text_color(sdcard_label_, current_theme_.text, 0);
+//         lv_obj_set_style_text_font(sdcard_label_, &font_puhui_14_1, 0);
+//         lv_obj_set_width(sdcard_label_, width_ * 0.9);         // 占满容器宽度
+//         lv_obj_align(sdcard_label_, LV_ALIGN_TOP_LEFT, 10, 5); // 顶部左侧，由布局自动排列
+
+//         // 为容器设置内边距，使三行之间有间隔
+//         lv_obj_set_style_pad_row(text_box_container, 1, 0); // 行间距
+//     }
+
+// public:
+//     CustomLcdDisplay(esp_lcd_panel_io_handle_t io_handle,
+//                      esp_lcd_panel_handle_t panel_handle,
+//                      int width,
+//                      int height,
+//                      int offset_x,
+//                      int offset_y,
+//                      bool mirror_x,
+//                      bool mirror_y,
+//                      bool swap_xy)
+//         : SpiLcdDisplay(io_handle, panel_handle,
+//                         width, height, offset_x, offset_y, mirror_x, mirror_y, swap_xy,
+//                         {
+//                             .text_font = &font_puhui_20_4,
+//                             .icon_font = &font_awesome_20_4,
+//                             .emoji_font = font_emoji_64_init(),
+//                         })
+//     {
+//         DisplayLockGuard lock(this);
+
+//         // 在父类UI初始化后添加文本框
+//         if (container_ != nullptr)
+//         {
+//             CreateTextBox();
+//         }
+//     }
+
+//     // 更新加速度显示
+//     // void SetAccelerationText(const char* text) {
+//     //     DisplayLockGuard lock(this);
+//     //     if (accel_label_ != nullptr) {
+//     //         lv_label_set_text(accel_label_, text);
+//     //     }
+//     // }
+
+//     // 更新温湿度显示
+//     void SetAht20SensoryText(float temp, float hum)
+//     {
+//         DisplayLockGuard lock(this);
+//         if (temp_hum_data_label_ != nullptr)
+//         {
+//             char buffer[60];
+//             sprintf(buffer, "温度:%.2f°C,湿度:%.2f%%", temp, hum);
+
+//             lv_label_set_text(temp_hum_data_label_, buffer);
+//         }
+//     }
+//     void SetLightSensorText(uint16_t vis, uint16_t red)
+//     {
+//         DisplayLockGuard lock(this);
+//         if (temp_hum_data_label_ != nullptr)
+//         {
+//             char buffer[60];
+//             sprintf(buffer, "可见光:%d,红外光:%d", vis, red);
+
+//             lv_label_set_text(lightSensor_label_, buffer);
+//         }
+//     }
+
+//     // 更新sd卡显示
+//     // void SetSDcardText(const char* text) {
+//     //     DisplayLockGuard lock(this);
+//     //     if (sdcard_label_ != nullptr) {
+//     //         lv_label_set_text(sdcard_label_, text);
+//     //     }
+//     // }
+
+//     // 显示传感器信息
+//     void Show()
+//     {
+//         DisplayLockGuard lock(this);
+//         lv_obj_clear_flag(text_box_container, LV_OBJ_FLAG_HIDDEN);
+//         is_visible_ = true;
+//     }
+
+//     // 隐藏传感器信息
+//     void Hide()
+//     {
+//         DisplayLockGuard lock(this);
+//         lv_obj_add_flag(text_box_container, LV_OBJ_FLAG_HIDDEN);
+//         is_visible_ = false;
+//     }
+
+//     // 查询显示状态
+//     bool IsVisible() const
+//     {
+//         return is_visible_;
+//     }
+// };
 
 class Df_K10Board : public WifiBoard
 {
@@ -347,19 +614,7 @@ private:
             codec->SetOutputVolume(volume);
             self->GetDisplay()->ShowNotification(Lang::Strings::VOLUME + std::to_string(volume)); }, this);
         
-        boot_button_.OnDoubleClick([this]()
-                                   {
-                                       if (custom_display_->IsVisible())
-                                       {
-                                           custom_display_->Hide();
-                                           ESP_LOGI(TAG, "隐藏传感器信息");
-                                       }
-                                       else
-                                       {
-                                           custom_display_->Show();
-                                           ESP_LOGI(TAG, "显示传感器信息");
-                                       }
-                                   });
+
     }
 
     void InitializeAht20Sensor()
@@ -380,7 +635,7 @@ private:
 
                                                   temperature_ = temp;
                                                   humidity_ = hum;
-                                                  UpdateAht20SensorDisplay(temperature_, humidity_);
+                                                //   UpdateAht20SensorDisplay(temperature_, humidity_);
                                                   //  ESP_LOGE(TAG, "Temperature: %.2f C, Humidity: %.2f %%", temp, hum);
                                               });
 
@@ -413,7 +668,7 @@ private:
                                                     // UpdateAht20SensorDisplay(temp, hum);
                                                     visible_ = visible;
                                                     IR_ = IR;
-                                                    UpdateLightSensorDisplay(visible, IR);
+                                                    // UpdateLightSensorDisplay(visible, IR);
                                                     // ESP_LOGE(TAG, "visible: %d, reds: %d", visl_, reds_);
                                                 });
 
@@ -424,20 +679,20 @@ private:
             ESP_LOGE(TAG, "Failed to start periodic readings (err=0x%x)", err);
         }
     }
-    void UpdateAht20SensorDisplay(float temp, float hum)
-    {
-        if (custom_display_)
-        {
-            custom_display_->SetAht20SensoryText(temp, hum);
-        }
-    }
-    void UpdateLightSensorDisplay(uint16_t visible, uint16_t IR)
-    {
-        if (custom_display_)
-        {
-            custom_display_->SetLightSensorText(visible , IR);
-        }
-    }
+    // void UpdateAht20SensorDisplay(float temp, float hum)
+    // {
+    //     if (custom_display_)
+    //     {
+    //         custom_display_->SetAht20SensoryText(temp, hum);
+    //     }
+    // }
+    // void UpdateLightSensorDisplay(uint16_t visible, uint16_t IR)
+    // {
+    //     if (custom_display_)
+    //     {
+    //         custom_display_->SetLightSensorText(visible , IR);
+    //     }
+    // }
 
     void InitializeCamera()
     {
@@ -544,8 +799,8 @@ public:
         InitializeSpi();
         InitializeIli9341Display();
         InitializeButtons();
-        InitializeAht20Sensor();
-        InitializeLtr303Sensor();
+        // InitializeAht20Sensor();
+        // InitializeLtr303Sensor();
         InitializeIot();
         InitializeCamera();
 
@@ -588,27 +843,7 @@ public:
         return display_;
     }
 
-    std::string get_temp_humid_sensor() override
-    {
-        if (aht20_sensor_)
-        {
-            float temp, hum;
-            aht20_sensor_->GetLastMeasurement(&temp, &hum);
-            return std::to_string(temp) + "C, " + std::to_string(hum) + "%";
-        }
-        return "Sensor not available";
-    }
-    std::string get_als_sensor() override
-    {
-        if (ltr303_sensor_)
-        {
-            // uint16_t visible, IR;
-            // ltr303_sensor_->readBothChannels(visible, IR);
-            // return "可见光数值为："+ std::to_string(visible) + "LUX, 红外线为：" + std::to_string(IR);
-            return "可见光数值为：" + std::to_string(visible_) + "LUX, 红外线为：" + std::to_string(IR_);
-        }
-        return "Sensor not available";
-    }
+    
 };
 DECLARE_BOARD(Df_K10Board);
 

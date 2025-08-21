@@ -37,6 +37,8 @@ Component config -> ESP PSRAM -> SPI RAM config -> Mode (QUAD/OCT) -> Octal Mode
 idf.py build
 ```
 
+idf.py merge-bin -o xiaozhi-dfk10.bin -f raw
+
 cd build
 
 通过网盘分享的文件：merged_firmware.bin

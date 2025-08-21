@@ -270,7 +270,7 @@ void McpComplex::InitializeEvent()
 McpComplex::McpComplex()  
 {
     // 从设置中读取亮度等级
-    InitializeEvent();
+    // InitializeEvent();
 
 
     auto &mcp_server = McpServer::GetInstance();
@@ -304,7 +304,9 @@ McpComplex::McpComplex()
     mcp_server.AddTool("self.BilibiliFans.report_fansCount",
                        "汇报粉丝数量",
                        PropertyList(), [this](const PropertyList &properties) -> ReturnValue
-                       { return follower_count_; });
+                       { 
+                        UpdateFansCount();
+                        return follower_count_; });
 
     mcp_server.AddTool("self.BilibiliFans.flash_fansCount",
                        "刷新粉丝数量",
