@@ -8,6 +8,7 @@
 #include "lamp_controller.h"
 #include "led/gpio_led.h"
 #include "mcp_server.h"
+#include "McpComplex.h"
 
 #include <wifi_station.h>
 #include <esp_log.h>
@@ -117,6 +118,7 @@ private:
     // 物联网初始化，添加对 AI 可见设备
     void InitializeIot()
     {
+        new McpComplex();
     }
 
 public:
