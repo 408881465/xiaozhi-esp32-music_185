@@ -12,6 +12,8 @@
 #include "backlight.h"
 #include "camera.h"
 #include "music.h"
+#include "AudioPlayerUnit.h"
+
 
 void* create_board();
 class AudioCodec;
@@ -30,6 +32,8 @@ protected:
     
     // 音乐播放器实例
     Music* music_;
+    AudioPlayerUnit* audio_player_unit_;
+
 
 public:
     static Board& GetInstance() {
@@ -47,6 +51,8 @@ public:
     virtual Display* GetDisplay();
     virtual Camera* GetCamera();
     virtual Music* GetMusic();
+    virtual AudioPlayerUnit* GetAudioPlayer();
+
     virtual NetworkInterface* GetNetwork() = 0;
     virtual void StartNetwork() = 0;
     virtual const char* GetNetworkStateIcon() = 0;

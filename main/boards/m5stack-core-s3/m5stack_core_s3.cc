@@ -18,7 +18,7 @@
 #include "font_awesome_symbols.h"
 #include <esp_lcd_touch_ft5x06.h>
 #include <esp_lvgl_port.h>
-#include "audio_player_unit.h"
+#include "AudioPlayerUnit.h"
 #define TAG "M5StackCoreS3Board"
 
 LV_FONT_DECLARE(font_puhui_20_4);
@@ -50,15 +50,19 @@ static void play_btn_event_cb(lv_event_t *e)
     if (code == LV_EVENT_CLICKED)
     {
         static bool is_playing = false;
+        auto &board = Board::GetInstance();
+        auto *player = board.GetAudioPlayer(); // 假设有一个获取音频播放器的方法
         if (is_playing)
         {
             lv_label_set_text(label, LV_SYMBOL_PLAY);
             // Add pause logic here
+             player->pauseAudio(); // 暂停播放
         }
         else
         {
             lv_label_set_text(label, LV_SYMBOL_PAUSE);
             // Add play logic here
+            player->playAudio(); // 恢复播放
         }
         is_playing = !is_playing;
     }
@@ -69,6 +73,10 @@ static void prev_btn_event_cb(lv_event_t *e)
     if (lv_event_get_code(e) == LV_EVENT_CLICKED)
     {
         // Add previous song logic here
+        auto &board = Board::GetInstance();
+        auto *player = board.GetAudioPlayer(); // 假设有一个获取音频播放器的方法
+        player->previousAudio(); // 上一首
+
     }
 }
 
@@ -77,6 +85,10 @@ static void next_btn_event_cb(lv_event_t *e)
     if (lv_event_get_code(e) == LV_EVENT_CLICKED)
     {
         // Add next song logic here
+                // Add previous song logic here
+        auto &board = Board::GetInstance();
+        auto *player = board.GetAudioPlayer(); // 假设有一个获取音频播放器的方法
+        player->nextAudio(); // 上一首
     }
 }
 
@@ -473,10 +485,25 @@ private:
     Esp32Camera *camera_;
    
     PowerSaveTimer *power_save_timer_;
+    AudioPlayerUnit *audio_player_;
+
+    void InitializeAudioPlayer()
+    {
+        audio_player_ = new AudioPlayerUnit(UART_NUM_1, AUDIO_PLAYER_TX_PIN, AUDIO_PLAYER_RX_PIN);
+        if (audio_player_->begin())
+        {
+            ESP_LOGI(TAG, "Audio Player Unit initialized successfully");
+            audio_player_->playAudio();
+        }
+        else
+        {
+            ESP_LOGE(TAG, "Failed to initialize Audio Player Unit");
+        }
+    }
 
     void InitializePowerSaveTimer()
     {
-        power_save_timer_ = new PowerSaveTimer(-1, 60, 300);
+        power_save_timer_ = new PowerSaveTimer(-1, 300, 600);
         power_save_timer_->OnEnterSleepMode([this]()
                                             {
             ESP_LOGI(TAG, "Enabling sleep mode");
@@ -704,6 +731,7 @@ public:
         InitializeTouch();
         // InitializeFt6336TouchPad();
         GetBacklight()->RestoreBrightness();
+        InitializeAudioPlayer();
     }
 
     virtual AudioCodec *GetAudioCodec() override
@@ -730,6 +758,10 @@ public:
     virtual Camera *GetCamera() override
     {
         return camera_;
+    }
+    virtual AudioPlayerUnit *GetAudioPlayer() override
+    {
+        return audio_player_;
     }
 
     virtual bool GetBatteryLevel(int &level, bool &charging, bool &discharging) override

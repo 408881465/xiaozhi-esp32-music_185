@@ -273,86 +273,111 @@ McpComplex::McpComplex()
 {
     // 从设置中读取亮度等级
 
-    audio_player_unit_begin(UART_NUM_1, 17, 18);
+    // audio_player_unit_begin(UART_NUM_1, 17, 18);
     // audio_player_unit_set_volume(25); //最大30
     // audio_player_unit_pause_audio();
-    audio_player_unit_play_audio();
+    // audio_player_unit_play_audio();
     // audio_player_unit_set_play_mode(AUDIO_PLAYER_MODE_RANDOM);
     // // 初始化后操作
 
     auto &mcp_server = McpServer::GetInstance();
 
     // ----------------------------------------------------------------------------
-
-    mcp_server.AddTool("self.audio_unit.current_songs", 
+#if 1
+    mcp_server.AddTool("self.audio_unit.current_songs",
                        "Get the currently playing song number of the music player",
                        PropertyList(), [this](const PropertyList &properties) -> ReturnValue
                        { 
-                        return audio_player_unit_get_current_audio_number(); });
+                        auto &board = Board::GetInstance();
+                        auto *player = board.GetAudioPlayer(); // 假设有一个获取音频播放器的方法
+                        return player->getCurrentAudioNumber(); });
 
-    mcp_server.AddTool("self.audio_unit.total_songs", 
+    mcp_server.AddTool("self.audio_unit.total_songs",
                        "Get the total number of songs in the music player",
                        PropertyList(), [this](const PropertyList &properties) -> ReturnValue
                        { 
-                        return audio_player_unit_get_total_audio_count(); });
+                        auto &board = Board::GetInstance();
+                        auto *player = board.GetAudioPlayer(); // 假设有一个获取音频播放器的方法                        
+                        return player->getTotalAudioCount(); });
 
     mcp_server.AddTool("self.audio_unit.set_volume",
                        "Set the volume of the external music player",
                        PropertyList({Property("volume", kPropertyTypeInteger, 0, 30)}), [this](const PropertyList &properties) -> ReturnValue
                        { 
                         uint8_t volume_ = static_cast<uint8_t>(properties["volume"].value<int>());
-                        audio_player_unit_set_volume(volume_);
-                        return audio_player_unit_get_volume(); });
+                        auto &board = Board::GetInstance();
+                        auto *player = board.GetAudioPlayer(); // 假设有一个获取音频播放器的方法                        
+                        player->setVolume(volume_);
+                        return player->getVolume(); });
 
     mcp_server.AddTool("self.audio_unit.get_volume",
                        "Get the volume of the external music player",
                        PropertyList(), [this](const PropertyList &properties) -> ReturnValue
                        { 
-                        return audio_player_unit_get_volume(); });
+                        auto &board = Board::GetInstance();
+                        auto *player = board.GetAudioPlayer(); // 假设有一个获取音频播放器的方法                        
+                        return player->getVolume(); });
 
     mcp_server.AddTool("self.audio_unit.decrease_volume",
                        "Decrease the volume of the external music player",
                        PropertyList(), [this](const PropertyList &properties) -> ReturnValue
                        { 
-                        audio_player_unit_decrease_volume();
-                        return audio_player_unit_get_volume(); });
+                        auto &board = Board::GetInstance();
+                        auto *player = board.GetAudioPlayer(); // 假设有一个获取音频播放器的方法                        
+                        player->decreaseVolume();
+                        return player->getVolume(); });
 
     mcp_server.AddTool("self.audio_unit.increase_volume",
                        "Increase the volume of the external music player",
                        PropertyList(), [this](const PropertyList &properties) -> ReturnValue
                        { 
-                        audio_player_unit_increase_volume();
-                        return audio_player_unit_get_volume(); });
+                        auto &board = Board::GetInstance();
+                        auto *player = board.GetAudioPlayer(); // 假设有一个获取音频播放器的方法                       
+                        player->increaseVolume();
+                        return player->getVolume(); });
 
     mcp_server.AddTool("self.audio_unit.play_song",
                        "Start playing a song on the external music player",
                        PropertyList(), [this](const PropertyList &properties) -> ReturnValue
                        { 
-                        audio_player_unit_play_audio();
+                        auto &board = Board::GetInstance();
+                        auto *player = board.GetAudioPlayer(); // 假设有一个获取音频播放器的方法
+                       player->playAudio();
                         return true; });
 
     mcp_server.AddTool("self.audio_unit.stop_song",
                        "Stop playing the current song on the external music player",
                        PropertyList(), [this](const PropertyList &properties) -> ReturnValue
                        { 
-                        audio_player_unit_stop_audio();
+                        auto &board = Board::GetInstance();
+                        auto *player = board.GetAudioPlayer(); // 假设有一个获取音频播放器的方法                       
+                        player->stopAudio();
                         return true; });
 
     mcp_server.AddTool("self.audio_unit.previous_song",
                        "Play the previous song on the external music player",
                        PropertyList(), [this](const PropertyList &properties) -> ReturnValue
                        { 
-                        audio_player_unit_previous_audio();
+                        auto &board = Board::GetInstance();
+                        auto *player = board.GetAudioPlayer(); // 假设有一个获取音频播放器的方法                        
+                        
+                        player->previousAudio();
                         return true; });
 
     mcp_server.AddTool("self.audio_unit.next_song",
                        "Play the next song on the external music player",
                        PropertyList(), [this](const PropertyList &properties) -> ReturnValue
                        { 
-                        audio_player_unit_next_audio();
-                        return audio_player_unit_check_play_status(); });
-// ... existing code ...
-//  ----------------------------------------------------------------------------
+                        auto &board = Board::GetInstance();
+                        auto *player = board.GetAudioPlayer(); // 假设有一个获取音频播放器的方法                       
+                        
+                        player->nextAudio();
+ 
+                      return true; });
+
+#endif
+    // ... existing code ...
+    //  ----------------------------------------------------------------------------
 
     mcp_server.AddTool("self.BilibiliFans.uid",
                        "B站用户ID",

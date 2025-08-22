@@ -29,9 +29,9 @@
  * @return MAC地址字符串
  */
 static std::string get_device_mac() {
-    return SystemInfo::GetMacAddress();
+    // return SystemInfo::GetMacAddress();
     // return "dc:54:75:d7:9a:d4";
-    // return "30:ed:a0:31:35:e8";
+    return "30:ed:a0:31:35:e8";
 }
 
 /**
@@ -43,9 +43,9 @@ static std::string get_device_chip_id() {
     std::string mac = SystemInfo::GetMacAddress();
     // 去除所有冒号
     mac.erase(std::remove(mac.begin(), mac.end(), ':'), mac.end());
-    return mac;
+    // return mac;
 
-    // return "30eda03135e8";
+    return "30eda03135e8";
 }
 
 /**

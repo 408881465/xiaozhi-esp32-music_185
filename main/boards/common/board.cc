@@ -80,6 +80,10 @@ Music* Board::GetMusic() {
     return music_;
 }
 
+AudioPlayerUnit * Board::GetAudioPlayer() {
+    return audio_player_unit_;
+}
+
 Led* Board::GetLed() {
     static NoLed led;
     return &led;
