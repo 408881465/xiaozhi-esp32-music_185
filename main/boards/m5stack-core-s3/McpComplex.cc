@@ -283,7 +283,7 @@ McpComplex::McpComplex()
     auto &mcp_server = McpServer::GetInstance();
 
     // ----------------------------------------------------------------------------
-#if 1
+
     mcp_server.AddTool("self.audio_unit.current_songs",
                        "Get the currently playing song number of the music player",
                        PropertyList(), [this](const PropertyList &properties) -> ReturnValue
@@ -375,7 +375,7 @@ McpComplex::McpComplex()
  
                       return true; });
 
-#endif
+
     // ... existing code ...
     //  ----------------------------------------------------------------------------
 

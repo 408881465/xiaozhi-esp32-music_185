@@ -21,10 +21,32 @@ idf.py build flash monitor
 
 idf.py merge-bin -o xiaozhi-m5stackCore3.bin -f raw
 
- 
 
-通过网盘分享的文件：merged_firmware.bin
-链接: https://pan.baidu.com/s/1yxz85UxFfmOff8Z1vICIcQ?pwd=bxkp 提取码: bxkp
+
+ 
+1. Set compilation target to esp32s3
+```shell
+idf.py set-target esp32s3
+```
+2. **Open menuconfig:**
+```bash
+idf.py menuconfig
+```
+
+3. **Select board:**
+```
+Xiaozhi Assistant -> Board Type -> m5stack-core-s3
+```
+4. **Modify psram configuration:**
+```
+Component config -> ESP PSRAM -> SPI RAM config -> Mode (QUAD/OCT) -> QUAD Mode PSRAM
+```
+5. Compile, flash and monitor the program
+```shell
+idf.py build flash monitor
+```
+
+
 
 
 需要进入[小智后台](https://xiaozhi.me/)，找到对应设备，修改角色配置，替换音乐播放逻辑，如果想返回原来状态，删除对应内容即可。 
