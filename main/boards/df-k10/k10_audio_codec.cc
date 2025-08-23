@@ -92,10 +92,8 @@ void K10AudioCodec::CreateDuplexChannels(gpio_num_t mclk, gpio_num_t bclk, gpio_
         .slot_cfg = {
             .data_bit_width = I2S_DATA_BIT_WIDTH_16BIT,
             .slot_bit_width = I2S_SLOT_BIT_WIDTH_AUTO,
-            // .slot_mode = I2S_SLOT_MODE_STEREO,
-            // .slot_mask = I2S_STD_SLOT_BOTH,
-            .slot_mode = I2S_SLOT_MODE_MONO, // 单声道
-            .slot_mask = I2S_STD_SLOT_LEFT,     // 启用一个槽位
+            .slot_mode = I2S_SLOT_MODE_MONO,
+            .slot_mask = I2S_STD_SLOT_BOTH,
             .ws_width = I2S_DATA_BIT_WIDTH_16BIT,
             .ws_pol = false,
             .bit_shift = true,
@@ -200,67 +198,29 @@ int K10AudioCodec::Read(int16_t* dest, int samples) {
     return samples;
 }
 
-
 int K10AudioCodec::Write(const int16_t* data, int samples) {
-    std::vector<int32_t> buffer(samples);
-
-    // output_volume_: 0-100
-    // volume_factor_: 0-65536
-    int32_t volume_factor = pow(double(output_volume_) / 100.0, 2) * 65536;
-    for (int i = 0; i < samples; i++) {
-        int64_t temp = int64_t(data[i]) * volume_factor; // 使用 int64_t 进行乘法运算
-        if (temp > INT32_MAX) {
-            buffer[i] = INT32_MAX;
-        } else if (temp < INT32_MIN) {
-            buffer[i] = INT32_MIN;
-        } else {
-            buffer[i] = static_cast<int32_t>(temp);
-        }
-    }
-
-    size_t bytes_written;
-    ESP_ERROR_CHECK(i2s_channel_write(tx_handle_, buffer.data(), samples * sizeof(int32_t), &bytes_written, portMAX_DELAY));
-    return bytes_written / sizeof(int32_t);
-}
-
-// int K10AudioCodec::Write(const int16_t* data, int samples) {
-//     if (output_enabled_) {
-//         // std::vector<int32_t> buffer(samples * 2);  // Allocate buffer for 2x samples
-
-//         // // Apply volume adjustment (same as before)
-//         // int32_t volume_factor = pow(double(output_volume_) / 100.0, 2) * 65536;
-//         // for (int i = 0; i < samples; i++) {
-//         //     int64_t temp = int64_t(data[i]) * volume_factor;
-//         //     if (temp > INT32_MAX) {
-//         //     buffer[i * 2] = INT32_MAX;
-//         //     } else if (temp < INT32_MIN) {
-//         //     buffer[i * 2] = INT32_MIN;
-//         //     } else {
-//         //     buffer[i * 2] = static_cast<int32_t>(temp);
-//         //     }
-
-//         //     // Repeat each sample for slow playback (assuming mono audio)
-//         //     buffer[i * 2 + 1] = buffer[i * 2];
-//         // }
-
-//         // size_t bytes_written;
-//         // ESP_ERROR_CHECK(i2s_channel_write(tx_handle_, buffer.data(), samples * 2 * sizeof(int32_t), &bytes_written, portMAX_DELAY));
-//         // return bytes_written / sizeof(int32_t);
-
-
-//         size_t bytes_written;
-//         ESP_ERROR_CHECK(i2s_channel_write(tx_handle_, data, samples * 2 * sizeof(int32_t), &bytes_written, portMAX_DELAY));
-//         return bytes_written / sizeof(int32_t);
-//     }
-//     return samples;
-// }
-
-
-int K10AudioCodec::WriteI2s(void* data, int len) {
     if (output_enabled_) {
+        std::vector<int32_t> buffer(samples * 2);  // Allocate buffer for 2x samples
+
+        // Apply volume adjustment (same as before)
+        int32_t volume_factor = pow(double(output_volume_) / 100.0, 2) * 65536;
+        for (int i = 0; i < samples; i++) {
+            int64_t temp = int64_t(data[i]) * volume_factor;
+            if (temp > INT32_MAX) {
+            buffer[i * 2] = INT32_MAX;
+            } else if (temp < INT32_MIN) {
+            buffer[i * 2] = INT32_MIN;
+            } else {
+            buffer[i * 2] = static_cast<int32_t>(temp);
+            }
+
+            // Repeat each sample for slow playback (assuming mono audio)
+            buffer[i * 2 + 1] = buffer[i * 2];
+        }
+
         size_t bytes_written;
-        ESP_ERROR_CHECK(i2s_channel_write(tx_handle_, data, len, &bytes_written, portMAX_DELAY));
+        ESP_ERROR_CHECK(i2s_channel_write(tx_handle_, buffer.data(), samples * 2 * sizeof(int32_t), &bytes_written, portMAX_DELAY));
         return bytes_written / sizeof(int32_t);
     }
-    return len;
+    return samples;
 }
