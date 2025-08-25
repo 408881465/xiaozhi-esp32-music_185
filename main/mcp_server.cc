@@ -107,9 +107,10 @@ void McpServer::AddCommonTools()
                     return camera->Explain(question);
                 });
         AddTool("self.camera.recognize_number",
-                "识别照片中的数字。当用户要求识别照片中的数字使用此工具，会自动识别照片中数字信息，如果是数学题目给出科学的解答方案。\n"
+                "识别照片中的数字。当用户要求识别照片中的数字使用此工具，会自动识别照片中数字信息，如果是数学方程，需要直接给出详细的解答。\n"
                 "参数:\n"
-                "  `question`: 要识别的数字的问题。\n"
+                "  `question`: 要识别的数字的问题\n"
+
                 "返回:\n"
                 "  数学字符、中英文字符，等。",
                 PropertyList({Property("question", kPropertyTypeString)}),

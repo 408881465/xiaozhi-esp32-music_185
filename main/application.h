@@ -63,6 +63,7 @@ public:
     void AddAudioData(AudioStreamPacket&& packet);
     void PlaySound(const std::string_view& sound);
     AudioService& GetAudioService() { return audio_service_; }
+    Protocol &GetProtocol() { return *protocol_;}
 
 private:
     Application();

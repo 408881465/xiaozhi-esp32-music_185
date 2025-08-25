@@ -3,6 +3,7 @@
 #include "mcp_server.h"
 #include <esp_log.h>
 #include "board.h"
+#include "display.h"
 #define TAG "McpComplex"
 
 bool McpComplex::RefreshFollowerCount()
@@ -275,18 +276,24 @@ McpComplex::McpComplex()
 
     auto &mcp_server = McpServer::GetInstance();
 
+   
     mcp_server.AddTool("self.get_temp_humid",
                        "获取板载温湿度传感器数据",
                        PropertyList(), [this](const PropertyList &properties) -> ReturnValue
                        { 
                         auto &board = Board::GetInstance();
-                        return board.get_temp_humid_sensor(); });
+                        std::string temp_humid = board.get_temp_humid_sensor();
+                        board.GetDisplay()->ShowNotification(temp_humid,3000);
+                        return temp_humid; });
+
     mcp_server.AddTool("self.get_als_sensor",
                        "获取板载光照强度传感器数据",
                        PropertyList(), [this](const PropertyList &properties) -> ReturnValue
                        { 
                         auto &board = Board::GetInstance();
-                        return board.get_als_sensor(); });
+                        std::string als_data = board.get_als_sensor();
+                        board.GetDisplay()->ShowNotification(als_data,3000);
+                        return als_data; });
 
 
 

@@ -9,6 +9,7 @@
 #include "config.h"
 // #include "iot/thing_manager.h"
 #include "esp32_camera.h"
+#include "display.h"
 
 #include "led/circular_strip.h"
 #include "assets/lang_config.h"
@@ -62,7 +63,7 @@ private:
 public:
     virtual void ShowImageFromBuffer(const void *data, size_t size);
     CustomLcdDisplay(esp_lcd_panel_io_handle_t io_handle,
-                     esp_lcd_panel_handle_t panel_handle,                     
+                     esp_lcd_panel_handle_t panel_handle,
                      int width,
                      int height,
                      int offset_x,
@@ -102,7 +103,6 @@ public:
         lv_obj_set_style_bg_color(screen, lv_color_black(), 0);
         lv_obj_set_style_text_font(screen, &font_puhui_16_4, 0);
         lv_obj_set_style_text_color(screen, lv_color_white(), 0);
-        
 
         /* Container */
         container_ = lv_obj_create(screen);
@@ -603,6 +603,25 @@ private:
                 self->ResetWifiConfiguration();
             }
             app.ToggleChatState(); }, this);
+        // iot_button_register_cb(btn_b, BUTTON_SINGLE_CLICK, nullptr, [](void *button_handle, void *usr_data)
+        //                        {
+        //                            auto self = static_cast<Df_K10Board *>(usr_data);
+        //                            auto &app = Application::GetInstance();
+        //                            if (app.GetDeviceState() == kDeviceStateStarting && !WifiStation::GetInstance().IsConnected())
+        //                            {
+        //                                self->ResetWifiConfiguration();
+        //                            }
+
+        //                            if (app.GetDeviceState() == kDeviceStateListening)
+        //                            {
+        //                                auto proto_ = &app.GetProtocol();
+        //                                proto_->SendWakeWordDetected("随便给我说一句话"); // 仅在聆听状态下触发，只发送文字问题，小智会根据问题做出响应
+        //                            }
+        //                            else
+        //                            {
+        //                                // app.ToggleChatState();
+        //                                app.WakeWordInvoke("随便给我说一句话");
+        //                            } }, this);
         iot_button_register_cb(btn_b, BUTTON_LONG_PRESS_START, nullptr, [](void *button_handle, void *usr_data)
                                {
             auto self = static_cast<Df_K10Board*>(usr_data);
@@ -613,8 +632,22 @@ private:
             }
             codec->SetOutputVolume(volume);
             self->GetDisplay()->ShowNotification(Lang::Strings::VOLUME + std::to_string(volume)); }, this);
-        
 
+        boot_button_.OnClick([this]()
+                             {
+                                 auto &app = Application::GetInstance();
+                                 if (app.GetDeviceState() == kDeviceStateStarting &&
+                                     !WifiStation::GetInstance().IsConnected())
+                                 {
+                                     ResetWifiConfiguration();
+                                 }
+                                 app.ToggleChatState();
+                                 //  if (app.GetDeviceState() == kDeviceStateListening)
+                                 //  {
+                                 //      auto proto_ = &app.GetProtocol();
+                                 //      proto_->SendWakeWordDetected("祝你一切安好！");
+                                 //  }
+                             });
     }
 
     void InitializeAht20Sensor()
@@ -635,7 +668,7 @@ private:
 
                                                   temperature_ = temp;
                                                   humidity_ = hum;
-                                                //   UpdateAht20SensorDisplay(temperature_, humidity_);
+                                                  //   UpdateAht20SensorDisplay(temperature_, humidity_);
                                                   //  ESP_LOGE(TAG, "Temperature: %.2f C, Humidity: %.2f %%", temp, hum);
                                               });
 
@@ -696,7 +729,6 @@ private:
 
     void InitializeCamera()
     {
-
         camera_config_t config = {};
         config.ledc_channel = LEDC_CHANNEL_2; // LEDC通道选择  用于生成XCLK时钟 但是S3不用
         config.ledc_timer = LEDC_TIMER_2;     // LEDC timer选择  用于生成XCLK时钟 但是S3不用
@@ -760,7 +792,6 @@ private:
         ESP_ERROR_CHECK(esp_lcd_panel_mirror(panel, DISPLAY_MIRROR_X, DISPLAY_MIRROR_Y));
         ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(panel, true));
 
-
         custom_display_ = new CustomLcdDisplay(panel_io, panel, DISPLAY_WIDTH, DISPLAY_HEIGHT, DISPLAY_OFFSET_X, DISPLAY_OFFSET_Y,
                                                DISPLAY_MIRROR_X, DISPLAY_MIRROR_Y, DISPLAY_SWAP_XY);
         display_ = custom_display_;
@@ -799,15 +830,15 @@ public:
         InitializeSpi();
         InitializeIli9341Display();
         InitializeButtons();
-        // InitializeAht20Sensor();
-        // InitializeLtr303Sensor();
+        InitializeAht20Sensor();
+        InitializeLtr303Sensor();
         InitializeIot();
         InitializeCamera();
 
-// #if CONFIG_IOT_PROTOCOL_XIAOZHI
-//         auto &thing_manager = iot::ThingManager::GetInstance();
-//         thing_manager.AddThing(iot::CreateThing("Speaker"));
-// #endif
+        // #if CONFIG_IOT_PROTOCOL_XIAOZHI
+        //         auto &thing_manager = iot::ThingManager::GetInstance();
+        //         thing_manager.AddThing(iot::CreateThing("Speaker"));
+        // #endif
     }
 
     virtual Led *GetLed() override
@@ -843,7 +874,31 @@ public:
         return display_;
     }
 
-    
+    std::string get_temp_humid_sensor() override
+    {
+        if (aht20_sensor_)
+        {
+            float temp, hum;
+            aht20_sensor_->GetLastMeasurement(&temp, &hum);
+            char text[64];
+            snprintf(text, sizeof(text), "温度:%.1f°C 湿度:%.1f%%", temp, hum);
+            return std::string(text);
+        }
+        return "Sensor not available";
+    }
+    std::string get_als_sensor() override
+    {
+        if (ltr303_sensor_)
+        {
+            // uint16_t visible, IR;
+            // ltr303_sensor_->readBothChannels(visible, IR);
+            // return "可见光数值为："+ std::to_string(visible) + "LUX, 红外线为：" + std::to_string(IR);
+            char text[32];
+            snprintf(text, sizeof(text), "光照:%dlux", visible_);
+            return  std::string(text);
+        }
+        return "Sensor not available";
+    }
 };
 DECLARE_BOARD(Df_K10Board);
 
