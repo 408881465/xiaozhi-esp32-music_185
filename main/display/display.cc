@@ -33,22 +33,20 @@ Display::Display()
     ESP_ERROR_CHECK(esp_timer_create(&notification_timer_args, &notification_timer_));
 
     // Create a power management lock
-    // auto ret = esp_pm_lock_create(ESP_PM_APB_FREQ_MAX, 0, "display_update", &pm_lock_);
-    // if (ret == ESP_ERR_NOT_SUPPORTED)
-    // {
-    //     ESP_LOGI(TAG, "Power management not supported");
-    // }
-    // else
-    // {
-    //     ESP_ERROR_CHECK(ret);
-    // }
+    auto ret = esp_pm_lock_create(ESP_PM_APB_FREQ_MAX, 0, "display_update", &pm_lock_);
+    if (ret == ESP_ERR_NOT_SUPPORTED)
+    {
+        ESP_LOGI(TAG, "Power management not supported");
+    }
+    else
+    {
+        ESP_ERROR_CHECK(ret);
+    }
 
     // 初始化消息按钮相关成员变量
     // message_button_container_ = nullptr;
     // message_button_label_ = nullptr;
     // message_button_timer_ = nullptr;
-
-
 
 
     // 创建消息按钮定时器
@@ -57,10 +55,8 @@ Display::Display()
         {
             Display *display = static_cast<Display *>(arg);
             DisplayLockGuard lock(display);
-
             // 启动隐藏动画
             lv_anim_start(&display->message_button_hide_anim_);
-
             // 在动画结束后隐藏按钮容器
             lv_obj_add_flag(display->message_button_container_, LV_OBJ_FLAG_HIDDEN);
         },

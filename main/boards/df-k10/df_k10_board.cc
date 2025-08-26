@@ -96,6 +96,10 @@ public:
     {
         lv_obj_set_height((lv_obj_t *)var, v);
     }
+    void set_message_button_text(std::string text)
+    {
+        lv_label_set_text(message_button_label_, text.c_str());
+    }
 
     virtual void SetupUI()
     {
@@ -145,7 +149,7 @@ public:
         network_label_ = lv_label_create(status_bar_);
         lv_label_set_text(network_label_, "");
         lv_obj_set_style_text_font(network_label_, &font_awesome_16_4, 0);
-        lv_obj_align_to(network_label_, status_bar_, LV_ALIGN_LEFT_MID, 40, 0);
+        lv_obj_align_to(network_label_, status_bar_, LV_ALIGN_LEFT_MID, 20, 0);
 
         notification_label_ = lv_label_create(status_bar_);
         lv_obj_set_flex_grow(notification_label_, 1);
@@ -164,7 +168,7 @@ public:
         emotion_label_ = lv_label_create(status_bar_);
         lv_obj_set_style_text_font(emotion_label_, &font_awesome_16_4, 0);
         lv_label_set_text(emotion_label_, FONT_AWESOME_AI_CHIP);
-        lv_obj_align_to(emotion_label_, status_bar_, LV_ALIGN_RIGHT_MID, -40, -6);
+        lv_obj_align_to(emotion_label_, status_bar_, LV_ALIGN_RIGHT_MID, -20, -6);
 
         mute_label_ = lv_label_create(status_bar_);
         lv_label_set_text(mute_label_, "");
@@ -207,7 +211,7 @@ public:
         lv_obj_add_flag(message_button_container_, LV_OBJ_FLAG_FLOATING); // 添加浮动标志
 
         // 设置玻璃态效果
-        lv_obj_set_style_bg_opa(message_button_container_, LV_OPA_70, 0);                    // 半透明背景
+        lv_obj_set_style_bg_opa(message_button_container_, LV_OPA_80, 0);                    // 半透明背景
         lv_obj_set_style_bg_color(message_button_container_, lv_color_hex(0x87CEEB), 0);     // 灰色背景
         lv_obj_set_style_border_width(message_button_container_, 0, 0);                      // 无边框
         lv_obj_set_style_shadow_width(message_button_container_, 20, 0);                     // 添加阴影
@@ -221,8 +225,6 @@ public:
         lv_obj_set_style_text_font(message_button_label_, &font_puhui_20_4, 0);        // 设置字体大小
         lv_label_set_text(message_button_label_, "数据更新中");
         lv_obj_align(message_button_label_, LV_ALIGN_CENTER, 0, 0); // 文字居中
-
-
 
         // 初始化显示动画
         lv_anim_init(&message_button_show_anim_);
@@ -251,23 +253,13 @@ public:
         // message_button_slide_anim_.act_time = 500; // 稍微延长动画时间以更好地展示过冲效果
 
         lv_anim_init(&message_button_slide_anim_);
-        lv_anim_set_var(&message_button_slide_anim_, message_button_label_);
+        lv_anim_set_var(&message_button_slide_anim_, message_button_container_);
         lv_anim_set_early_apply(&message_button_slide_anim_, true);
         lv_anim_set_path_cb(&message_button_slide_anim_, lv_anim_path_overshoot);
         lv_anim_set_time(&message_button_slide_anim_, 500);
         lv_anim_set_values(&message_button_slide_anim_, 0, lv_obj_get_height(message_button_label_));
         lv_anim_set_exec_cb(&message_button_slide_anim_, (lv_anim_exec_xcb_t)set_height);
         // lv_anim_start(&anim[2]);
-
-
-
-        // 初始化隐藏动画2 - 位移
-        lv_anim_init(&message_button_slide_hide_anim_);
-        message_button_slide_hide_anim_.var = message_button_container_;
-        message_button_slide_hide_anim_.exec_cb = (lv_anim_exec_xcb_t)lv_obj_set_y;
-        message_button_slide_hide_anim_.path_cb = &lv_anim_path_overshoot; // 使用过冲效果
-        message_button_slide_hide_anim_.start_cb = nullptr;
-        message_button_slide_hide_anim_.act_time = 500; // 稍微延长动画时间以更好地展示过冲效果
 
         DisplayLockGuard unlock(this);
     }
@@ -297,7 +289,7 @@ public:
         lv_obj_set_scrollbar_mode(container, LV_SCROLLBAR_MODE_OFF);
         lv_obj_set_style_radius(container, 0, 0);
         lv_obj_set_style_border_width(container, 0, 0);
-        lv_obj_set_width(container, LV_HOR_RES - 2);
+        lv_obj_set_width(container, LV_HOR_RES - 4);
         lv_obj_set_style_pad_all(container, 0, 0);
 
         lv_obj_t *label = lv_label_create(container);
@@ -320,8 +312,8 @@ public:
 
         lv_obj_update_layout(label);
         ESP_LOGI(TAG, "Label Width: %ld-%ld", lv_obj_get_width(label), (LV_HOR_RES - 2));
-        if (lv_obj_get_width(label) >= (LV_HOR_RES - 2))
-            lv_obj_set_width(label, (LV_HOR_RES - 2));
+        if (lv_obj_get_width(label) >= (LV_HOR_RES - 4))
+            lv_obj_set_width(label, (LV_HOR_RES - 4));
         lv_obj_scroll_to_view(container, LV_ANIM_ON);
 
         for (size_t i = 0; i < 2; i++)
@@ -341,8 +333,8 @@ public:
         lv_anim_set_exec_cb(&anim[1], (lv_anim_exec_xcb_t)set_height);
         lv_anim_start(&anim[1]);
 
-        lv_obj_set_width(label, 0);
-        lv_obj_set_height(label, 0);
+        // lv_obj_set_width(label, 0);
+        // lv_obj_set_height(label, 0);
 
         lv_anim_init(&anim[2]);
         lv_anim_set_var(&anim[2], container);
@@ -355,45 +347,7 @@ public:
 
         labelContainer.push_back(container); // 将新创建的 container 加入容器
     }
-#if 0
-virtual void ShowMessageButton(const char *text, int duration_ms) override {
-    DisplayLockGuard lock(this);
-    if (message_button_container_ == nullptr || message_button_label_ == nullptr) {
-        return;
-    }
 
-    lv_label_set_text(message_button_label_, text);
-    
-    // 获取屏幕和容器尺寸
-    // lv_coord_t screen_height = lv_disp_get_ver_res(NULL);
-    lv_coord_t screen_height = DISPLAY_HEIGHT;
-    lv_coord_t container_height = lv_obj_get_height(message_button_container_);
-
-    // 设置初始状态
-    lv_obj_set_style_opa(message_button_container_, LV_OPA_TRANSP, 0);
-    lv_obj_set_y(message_button_container_, screen_height);
-    lv_obj_clear_flag(message_button_container_, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_move_foreground(message_button_container_);
-
-    // 设置位移动画参数
-    lv_anim_set_values(&message_button_slide_anim_, screen_height, screen_height - container_height - 20);
-    lv_anim_set_values(&message_button_slide_hide_anim_, screen_height - container_height - 20, screen_height);
-
-    // 启动显示动画（透明度和位移）
-    lv_anim_start(&message_button_show_anim_);
-    lv_anim_start(&message_button_slide_anim_);
-
-    // 停止之前的定时器
-    esp_timer_stop(message_button_timer_);
-
-    // 启动定时器，在指定时间后触发隐藏动画
-    ESP_ERROR_CHECK(esp_timer_start_once(message_button_timer_, duration_ms * 1000));
-}
-
-
-#endif
-
-#if 1
     virtual void ShowMessageButton(const char *text, int duration_ms) override
     {
         DisplayLockGuard lock(this);
@@ -409,20 +363,15 @@ virtual void ShowMessageButton(const char *text, int duration_ms) override {
         lv_obj_clear_flag(message_button_container_, LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(message_button_container_);
 
-        // lv_obj_set_width(message_button_label_, 0);
-        // lv_obj_set_height(message_button_label_, 0);
-
         // 启动显示动画（参数已在初始化时设置）
         lv_anim_start(&message_button_show_anim_);
-        //  lv_anim_start(&message_button_slide_anim_);
+        // lv_anim_start(&message_button_slide_anim_);
         // 停止之前的定时器
         esp_timer_stop(message_button_timer_);
 
         // 启动定时器，在指定时间后触发隐藏动画
         ESP_ERROR_CHECK(esp_timer_start_once(message_button_timer_, duration_ms * 1000));
     }
-
-#endif
 };
 
 void CustomLcdDisplay::ShowImageFromBuffer(const void *data, size_t size)
@@ -442,7 +391,6 @@ void CustomLcdDisplay::ShowImageFromBuffer(const void *data, size_t size)
     lv_img_set_src(last_img, data); // LVGL 8.x/9.x 支持 JPEG/GIF 内存图片
     lv_obj_center(last_img);
 }
-
 
 class Df_K10Board : public WifiBoard
 {
@@ -589,14 +537,31 @@ private:
             return !instance_->IoExpanderGetLevel(IO_EXPANDER_PIN_NUM_12);
         };
         ESP_ERROR_CHECK(iot_button_create(&btn_b_config, btn_b_driver_, &btn_b));
-        iot_button_register_cb(btn_b, BUTTON_SINGLE_CLICK, nullptr, [](void *button_handle, void *usr_data)
+        // iot_button_register_cb(btn_b, BUTTON_SINGLE_CLICK, nullptr, [](void *button_handle, void *usr_data)
+        //                        {
+        //     auto self = static_cast<Df_K10Board*>(usr_data);
+        //     auto& app = Application::GetInstance();
+        //     if (app.GetDeviceState() == kDeviceStateStarting && !WifiStation::GetInstance().IsConnected()) {
+        //         self->ResetWifiConfiguration();
+        //     }
+        //     app.ToggleChatState(); }, this);
+
+            iot_button_register_cb(btn_b, BUTTON_SINGLE_CLICK, nullptr, [](void *button_handle, void *usr_data)
+                                   {
+                auto board = static_cast<Df_K10Board*>(usr_data);
+                std::string temp_humid = board->get_temp_humid_sensor();
+                // board->GetDisplay()->ShowNotification(temp_humid,3000);   
+                board->GetDisplay()->ShowMessageButton(temp_humid,10000 );
+          }, this);
+
+        iot_button_register_cb(btn_b, BUTTON_DOUBLE_CLICK, nullptr, [](void *button_handle, void *usr_data)
                                {
-            auto self = static_cast<Df_K10Board*>(usr_data);
-            auto& app = Application::GetInstance();
-            if (app.GetDeviceState() == kDeviceStateStarting && !WifiStation::GetInstance().IsConnected()) {
-                self->ResetWifiConfiguration();
-            }
-            app.ToggleChatState(); }, this);
+            auto board = static_cast<Df_K10Board*>(usr_data);
+            std::string als_data = board->get_als_sensor(); 
+            // board->GetDisplay()->ShowMessageButton(als_data,10000 );
+            board->GetDisplay()->ShowNotification(als_data,3000);         
+                }, this);
+
         // iot_button_register_cb(btn_b, BUTTON_SINGLE_CLICK, nullptr, [](void *button_handle, void *usr_data)
         //                        {
         //                            auto self = static_cast<Df_K10Board *>(usr_data);
@@ -627,21 +592,21 @@ private:
             codec->SetOutputVolume(volume);
             self->GetDisplay()->ShowNotification(Lang::Strings::VOLUME + std::to_string(volume)); }, this);
 
-        boot_button_.OnClick([this]()
-                             {
-                                 auto &app = Application::GetInstance();
-                                 if (app.GetDeviceState() == kDeviceStateStarting &&
-                                     !WifiStation::GetInstance().IsConnected())
-                                 {
-                                     ResetWifiConfiguration();
-                                 }
-                                 app.ToggleChatState();
-                                 //  if (app.GetDeviceState() == kDeviceStateListening)
-                                 //  {
-                                 //      auto proto_ = &app.GetProtocol();
-                                 //      proto_->SendWakeWordDetected("祝你一切安好！");
-                                 //  }
-                             });
+        // boot_button_.OnClick([this]()
+        //                      {
+        //                          auto &app = Application::GetInstance();
+        //                          if (app.GetDeviceState() == kDeviceStateStarting &&
+        //                              !WifiStation::GetInstance().IsConnected())
+        //                          {
+        //                              ResetWifiConfiguration();
+        //                          }
+        //                          app.ToggleChatState();
+        //                          //  if (app.GetDeviceState() == kDeviceStateListening)
+        //                          //  {
+        //                          //      auto proto_ = &app.GetProtocol();
+        //                          //      proto_->SendWakeWordDetected("祝你一切安好！");
+        //                          //  }
+        //                      });
     }
 
     void InitializeAht20Sensor()
@@ -706,13 +671,16 @@ private:
             ESP_LOGE(TAG, "Failed to start periodic readings (err=0x%x)", err);
         }
     }
-    // void UpdateAht20SensorDisplay(float temp, float hum)
-    // {
-    //     if (custom_display_)
-    //     {
-    //         custom_display_->SetAht20SensoryText(temp, hum);
-    //     }
-    // }
+    void UpdateAht20SensorDisplay(float temp, float hum)
+    {
+        if (custom_display_)
+        {
+
+            char text[64];
+            snprintf(text, sizeof(text), "温度:%.1f°C 湿度:%.1f%%", temp, hum);
+            custom_display_->set_message_button_text(text);
+        }
+    }
     // void UpdateLightSensorDisplay(uint16_t visible, uint16_t IR)
     // {
     //     if (custom_display_)
