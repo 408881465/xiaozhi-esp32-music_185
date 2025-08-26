@@ -35,7 +35,9 @@ public:
 
     inline int width() const { return width_; }
     inline int height() const { return height_; }
-
+    virtual    void ShowMessageButton(const char* text, int duration_ms);
+    virtual void ShowMessageButton(std::string text, int duration_ms);
+ 
 protected:
     int width_ = 0;
     int height_ = 0;
@@ -64,6 +66,13 @@ protected:
     friend class DisplayLockGuard;
     virtual bool Lock(int timeout_ms = 0) = 0;
     virtual void Unlock() = 0;
+
+        // 消息按钮相关
+    lv_obj_t* message_button_container_;  // 按钮容器
+    lv_obj_t* message_button_label_;     // 按钮上的文本标签
+    esp_timer_handle_t message_button_timer_;
+    lv_anim_t message_button_show_anim_;
+    lv_anim_t message_button_hide_anim_;
 };
 
 
