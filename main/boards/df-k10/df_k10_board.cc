@@ -180,27 +180,58 @@ public:
         // lv_obj_align_to(battery_label_, status_bar_, LV_ALIGN_RIGHT_MID, -40, 0);
 
         // 初始化聊天框的风格
-        lv_style_init(&style_user);
-        lv_style_set_radius(&style_user, 5);
-        lv_style_set_bg_opa(&style_user, LV_OPA_COVER);
-        lv_style_set_border_width(&style_user, 2);
-        lv_style_set_border_color(&style_user, lv_color_hex(0));
-        lv_style_set_pad_all(&style_user, 10);
+        // lv_style_init(&style_user);
+        // lv_style_set_radius(&style_user, 5);
+        // lv_style_set_bg_opa(&style_user, LV_OPA_COVER);
+        // lv_style_set_border_width(&style_user, 2);
+        // lv_style_set_border_color(&style_user, lv_color_hex(0));
+        // lv_style_set_pad_all(&style_user, 10);
 
+        // lv_style_set_text_color(&style_user, lv_color_hex(0xffffff));
+        // lv_style_set_bg_color(&style_user, lv_color_hex(0x00B050));
+
+        // lv_style_init(&style_assistant);
+        // lv_style_set_radius(&style_assistant, 5);
+        // lv_style_set_bg_opa(&style_assistant, LV_OPA_COVER);
+        // lv_style_set_border_width(&style_assistant, 2);
+        // lv_style_set_border_color(&style_assistant, lv_color_hex(0));
+        // lv_style_set_pad_all(&style_assistant, 10);
+//---------------------------------------------------------------
+        // 初始化聊天框的风格
+        lv_style_init(&style_user);
+        lv_style_set_radius(&style_user, 3);        // 增加圆角半径
+        lv_style_set_bg_opa(&style_user, LV_OPA_90); // 增加不透明度
+        lv_style_set_border_width(&style_user, 0);   // 移除边框
+        lv_style_set_pad_all(&style_user, 10);
         lv_style_set_text_color(&style_user, lv_color_hex(0xffffff));
-        lv_style_set_bg_color(&style_user, lv_color_hex(0x00B050));
+        lv_style_set_bg_color(&style_user, lv_color_hex(0x00B050)); // 绿色背景
+
+        // 添加阴影效果
+        lv_style_set_shadow_width(&style_user, 10);
+        lv_style_set_shadow_opa(&style_user, LV_OPA_50);
+        lv_style_set_shadow_color(&style_user, lv_color_hex(0x000000));
+        lv_style_set_shadow_ofs_x(&style_user, -2);
+        lv_style_set_shadow_ofs_y(&style_user, 2);
 
         lv_style_init(&style_assistant);
-        lv_style_set_radius(&style_assistant, 5);
-        lv_style_set_bg_opa(&style_assistant, LV_OPA_COVER);
-        lv_style_set_border_width(&style_assistant, 2);
-        lv_style_set_border_color(&style_assistant, lv_color_hex(0));
+        lv_style_set_radius(&style_assistant, 3);        // 增加圆角半径
+        lv_style_set_bg_opa(&style_assistant, LV_OPA_90); // 增加不透明度
+        lv_style_set_border_width(&style_assistant, 0);   // 移除边框
         lv_style_set_pad_all(&style_assistant, 10);
+        lv_style_set_text_color(&style_assistant, lv_color_hex(0x000000));
+        lv_style_set_bg_color(&style_assistant, lv_color_hex(0xFFD1DC)); // 粉色背景
 
-        lv_style_set_text_color(&style_assistant, lv_color_hex(0));
+        // 添加阴影效果
+        lv_style_set_shadow_width(&style_assistant, 10);
+        lv_style_set_shadow_opa(&style_assistant, LV_OPA_50);
+        lv_style_set_shadow_color(&style_assistant, lv_color_hex(0x000000));
+        lv_style_set_shadow_ofs_x(&style_assistant, 2);
+        lv_style_set_shadow_ofs_y(&style_assistant, 2);
+//---------------------------------------------------------------
+        // lv_style_set_text_color(&style_assistant, lv_color_hex(0));
         // lv_style_set_bg_color(&style_assistant, lv_color_hex(0xE0E0E0));
         // lv_style_set_bg_color(&style_assistant, lv_color_hex(0xE0E0E0));
-        lv_style_set_bg_color(&style_assistant, lv_color_hex(0xFFD1DC));
+        // lv_style_set_bg_color(&style_assistant, lv_color_hex(0xFFD1DC));
 
         // 创建消息按钮容器
         message_button_container_ = lv_btn_create(lv_scr_act());
@@ -333,8 +364,8 @@ public:
         lv_anim_set_exec_cb(&anim[1], (lv_anim_exec_xcb_t)set_height);
         lv_anim_start(&anim[1]);
 
-        // lv_obj_set_width(label, 0);
-        // lv_obj_set_height(label, 0);
+        lv_obj_set_width(label, 0);
+        lv_obj_set_height(label, 0);
 
         lv_anim_init(&anim[2]);
         lv_anim_set_var(&anim[2], container);
@@ -546,21 +577,19 @@ private:
         //     }
         //     app.ToggleChatState(); }, this);
 
-            iot_button_register_cb(btn_b, BUTTON_SINGLE_CLICK, nullptr, [](void *button_handle, void *usr_data)
-                                   {
+        iot_button_register_cb(btn_b, BUTTON_SINGLE_CLICK, nullptr, [](void *button_handle, void *usr_data)
+                               {
                 auto board = static_cast<Df_K10Board*>(usr_data);
                 std::string temp_humid = board->get_temp_humid_sensor();
                 // board->GetDisplay()->ShowNotification(temp_humid,3000);   
-                board->GetDisplay()->ShowMessageButton(temp_humid,10000 );
-          }, this);
+                board->GetDisplay()->ShowMessageButton(temp_humid,10000 ); }, this);
 
         iot_button_register_cb(btn_b, BUTTON_DOUBLE_CLICK, nullptr, [](void *button_handle, void *usr_data)
                                {
             auto board = static_cast<Df_K10Board*>(usr_data);
             std::string als_data = board->get_als_sensor(); 
             // board->GetDisplay()->ShowMessageButton(als_data,10000 );
-            board->GetDisplay()->ShowNotification(als_data,3000);         
-                }, this);
+            board->GetDisplay()->ShowNotification(als_data,3000); }, this);
 
         // iot_button_register_cb(btn_b, BUTTON_SINGLE_CLICK, nullptr, [](void *button_handle, void *usr_data)
         //                        {
@@ -591,22 +620,6 @@ private:
             }
             codec->SetOutputVolume(volume);
             self->GetDisplay()->ShowNotification(Lang::Strings::VOLUME + std::to_string(volume)); }, this);
-
-        // boot_button_.OnClick([this]()
-        //                      {
-        //                          auto &app = Application::GetInstance();
-        //                          if (app.GetDeviceState() == kDeviceStateStarting &&
-        //                              !WifiStation::GetInstance().IsConnected())
-        //                          {
-        //                              ResetWifiConfiguration();
-        //                          }
-        //                          app.ToggleChatState();
-        //                          //  if (app.GetDeviceState() == kDeviceStateListening)
-        //                          //  {
-        //                          //      auto proto_ = &app.GetProtocol();
-        //                          //      proto_->SendWakeWordDetected("祝你一切安好！");
-        //                          //  }
-        //                      });
     }
 
     void InitializeAht20Sensor()
