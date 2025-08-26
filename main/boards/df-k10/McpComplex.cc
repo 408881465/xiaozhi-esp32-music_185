@@ -26,10 +26,9 @@ bool McpComplex::RefreshFollowerCount()
     // auto http = board.CreateHttp();
 
     // auto http = Board::GetInstance()->CreateHttp(0);
-    auto& board = Board::GetInstance();
+    auto &board = Board::GetInstance();
     auto network = board.GetNetwork();
     auto http = network->CreateHttp(0);
-
 
     std::string url = "https://api.bilibili.com/x/relation/stat?vmid=" + uid_;
     http->SetHeader("User-Agent", "Mozilla/5.0");
@@ -98,7 +97,7 @@ bool McpComplex::get_hitokoto()
 {
 
     refresh_in_progress_ = true;
-    auto& board = Board::GetInstance();
+    auto &board = Board::GetInstance();
 
     auto network = board.GetNetwork();
     auto http = network->CreateHttp(0);
@@ -142,7 +141,7 @@ bool McpComplex::get_hitokoto()
 bool McpComplex::get_note()
 {
     refresh_in_progress_ = true;
-    auto& board = Board::GetInstance();
+    auto &board = Board::GetInstance();
     auto network = board.GetNetwork();
     auto http = network->CreateHttp(0);
     std::string url = "https://open.iciba.com/dsapi/";
@@ -268,33 +267,34 @@ void McpComplex::InitializeEvent()
     ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED, &McpComplex::wifi_event_handler, this));
 }
 
-McpComplex::McpComplex()  
+McpComplex::McpComplex()
 {
     // 从设置中读取亮度等级
     // InitializeEvent();
 
-
     auto &mcp_server = McpServer::GetInstance();
 
-   
     mcp_server.AddTool("self.get_temp_humid",
                        "获取板载温湿度传感器数据",
                        PropertyList(), [this](const PropertyList &properties) -> ReturnValue
-                       { 
+                       {
                         auto &board = Board::GetInstance();
                         std::string temp_humid = board.get_temp_humid_sensor();
-                        board.GetDisplay()->ShowNotification(temp_humid,3000);
+                        // board.GetDisplay()->ShowNotification(temp_humid,3000);
+                        board.GetDisplay()->ShowMessageButton(temp_humid,10000);
                         return temp_humid; });
 
     mcp_server.AddTool("self.get_als_sensor",
                        "获取板载光照强度传感器数据",
                        PropertyList(), [this](const PropertyList &properties) -> ReturnValue
-                       { 
+                       {
                         auto &board = Board::GetInstance();
                         std::string als_data = board.get_als_sensor();
-                        board.GetDisplay()->ShowNotification(als_data,3000);
+                        // board.GetDisplay()->ShowNotification(als_data,3000);
+                        board.GetDisplay()->ShowMessageButton(als_data,10000);
                         return als_data; });
 
+    // 获取board和display的引用
 
 
     mcp_server.AddTool("self.BilibiliFans.uid",

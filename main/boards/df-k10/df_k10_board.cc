@@ -47,6 +47,9 @@ private:
     std::vector<lv_obj_t *> labelContainer; // 存储 label 指针的容器
     lv_anim_t anim[3];
 
+    lv_anim_t message_button_slide_anim_;      // 添加滑动动画
+    lv_anim_t message_button_slide_hide_anim_; // 添加滑动隐藏动画
+
     void RemoveOldestLabel()
     {
         if (!labelContainer.empty())
@@ -195,6 +198,77 @@ public:
         // lv_style_set_bg_color(&style_assistant, lv_color_hex(0xE0E0E0));
         lv_style_set_bg_color(&style_assistant, lv_color_hex(0xFFD1DC));
 
+        // 创建消息按钮容器
+        message_button_container_ = lv_btn_create(lv_scr_act());
+        lv_obj_set_size(message_button_container_, LV_SIZE_CONTENT, LV_SIZE_CONTENT); // 自适应大小
+        // lv_obj_align(message_button_container_, LV_ALIGN_BOTTOM_MID, 0, -5);
+        lv_obj_align(message_button_container_, LV_ALIGN_TOP_MID, 0, 50);
+        lv_obj_add_flag(message_button_container_, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(message_button_container_, LV_OBJ_FLAG_FLOATING); // 添加浮动标志
+
+        // 设置玻璃态效果
+        lv_obj_set_style_bg_opa(message_button_container_, LV_OPA_70, 0);                    // 半透明背景
+        lv_obj_set_style_bg_color(message_button_container_, lv_color_hex(0x87CEEB), 0);     // 灰色背景
+        lv_obj_set_style_border_width(message_button_container_, 0, 0);                      // 无边框
+        lv_obj_set_style_shadow_width(message_button_container_, 20, 0);                     // 添加阴影
+        lv_obj_set_style_shadow_opa(message_button_container_, LV_OPA_50, 0);                // 半透明阴影
+        lv_obj_set_style_shadow_color(message_button_container_, lv_color_hex(0x000000), 0); // 黑色阴影
+        lv_obj_set_style_radius(message_button_container_, 5, 0);                            // 圆角
+
+        // 创建消息按钮标签
+        message_button_label_ = lv_label_create(message_button_container_);
+        lv_obj_set_style_text_color(message_button_label_, lv_color_hex(0x000000), 0); // 白色文字
+        lv_obj_set_style_text_font(message_button_label_, &font_puhui_20_4, 0);        // 设置字体大小
+        lv_label_set_text(message_button_label_, "数据更新中");
+        lv_obj_align(message_button_label_, LV_ALIGN_CENTER, 0, 0); // 文字居中
+
+
+
+        // 初始化显示动画
+        lv_anim_init(&message_button_show_anim_);
+        message_button_show_anim_.var = message_button_container_;
+        message_button_show_anim_.exec_cb = (lv_anim_exec_xcb_t)lv_obj_set_style_opa;
+        message_button_show_anim_.path_cb = &lv_anim_path_ease_out;
+        message_button_show_anim_.start_cb = nullptr;
+        message_button_show_anim_.act_time = 500;                                    // 动画持续时间300ms
+        lv_anim_set_values(&message_button_show_anim_, LV_OPA_TRANSP, LV_OPA_COVER); // 从透明到不透明
+
+        // 初始化隐藏动画
+        lv_anim_init(&message_button_hide_anim_);
+        message_button_hide_anim_.var = message_button_container_;
+        message_button_hide_anim_.exec_cb = (lv_anim_exec_xcb_t)lv_obj_set_style_opa;
+        message_button_hide_anim_.path_cb = &lv_anim_path_ease_in;
+        message_button_hide_anim_.start_cb = nullptr;
+        message_button_hide_anim_.act_time = 500;                                    // 动画持续时间300ms
+        lv_anim_set_values(&message_button_hide_anim_, LV_OPA_COVER, LV_OPA_TRANSP); // 从不透明到透明
+
+        // 初始化显示动画2 - 位移
+        // lv_anim_init(&message_button_slide_anim_);
+        // message_button_slide_anim_.var = message_button_container_;
+        // message_button_slide_anim_.exec_cb = (lv_anim_exec_xcb_t)lv_obj_set_y;
+        // message_button_slide_anim_.path_cb = &lv_anim_path_overshoot; // 使用过冲效果
+        // message_button_slide_anim_.start_cb = nullptr;
+        // message_button_slide_anim_.act_time = 500; // 稍微延长动画时间以更好地展示过冲效果
+
+        lv_anim_init(&message_button_slide_anim_);
+        lv_anim_set_var(&message_button_slide_anim_, message_button_label_);
+        lv_anim_set_early_apply(&message_button_slide_anim_, true);
+        lv_anim_set_path_cb(&message_button_slide_anim_, lv_anim_path_overshoot);
+        lv_anim_set_time(&message_button_slide_anim_, 500);
+        lv_anim_set_values(&message_button_slide_anim_, 0, lv_obj_get_height(message_button_label_));
+        lv_anim_set_exec_cb(&message_button_slide_anim_, (lv_anim_exec_xcb_t)set_height);
+        // lv_anim_start(&anim[2]);
+
+
+
+        // 初始化隐藏动画2 - 位移
+        lv_anim_init(&message_button_slide_hide_anim_);
+        message_button_slide_hide_anim_.var = message_button_container_;
+        message_button_slide_hide_anim_.exec_cb = (lv_anim_exec_xcb_t)lv_obj_set_y;
+        message_button_slide_hide_anim_.path_cb = &lv_anim_path_overshoot; // 使用过冲效果
+        message_button_slide_hide_anim_.start_cb = nullptr;
+        message_button_slide_hide_anim_.act_time = 500; // 稍微延长动画时间以更好地展示过冲效果
+
         DisplayLockGuard unlock(this);
     }
 
@@ -281,7 +355,76 @@ public:
 
         labelContainer.push_back(container); // 将新创建的 container 加入容器
     }
+#if 0
+virtual void ShowMessageButton(const char *text, int duration_ms) override {
+    DisplayLockGuard lock(this);
+    if (message_button_container_ == nullptr || message_button_label_ == nullptr) {
+        return;
+    }
+
+    lv_label_set_text(message_button_label_, text);
+    
+    // 获取屏幕和容器尺寸
+    // lv_coord_t screen_height = lv_disp_get_ver_res(NULL);
+    lv_coord_t screen_height = DISPLAY_HEIGHT;
+    lv_coord_t container_height = lv_obj_get_height(message_button_container_);
+
+    // 设置初始状态
+    lv_obj_set_style_opa(message_button_container_, LV_OPA_TRANSP, 0);
+    lv_obj_set_y(message_button_container_, screen_height);
+    lv_obj_clear_flag(message_button_container_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(message_button_container_);
+
+    // 设置位移动画参数
+    lv_anim_set_values(&message_button_slide_anim_, screen_height, screen_height - container_height - 20);
+    lv_anim_set_values(&message_button_slide_hide_anim_, screen_height - container_height - 20, screen_height);
+
+    // 启动显示动画（透明度和位移）
+    lv_anim_start(&message_button_show_anim_);
+    lv_anim_start(&message_button_slide_anim_);
+
+    // 停止之前的定时器
+    esp_timer_stop(message_button_timer_);
+
+    // 启动定时器，在指定时间后触发隐藏动画
+    ESP_ERROR_CHECK(esp_timer_start_once(message_button_timer_, duration_ms * 1000));
+}
+
+
+#endif
+
+#if 1
+    virtual void ShowMessageButton(const char *text, int duration_ms) override
+    {
+        DisplayLockGuard lock(this);
+        if (message_button_container_ == nullptr || message_button_label_ == nullptr)
+        {
+            return;
+        }
+
+        lv_label_set_text(message_button_label_, text);
+
+        // 设置初始透明度为0
+        lv_obj_set_style_opa(message_button_container_, LV_OPA_TRANSP, 0);
+        lv_obj_clear_flag(message_button_container_, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_move_foreground(message_button_container_);
+
+        // lv_obj_set_width(message_button_label_, 0);
+        // lv_obj_set_height(message_button_label_, 0);
+
+        // 启动显示动画（参数已在初始化时设置）
+        lv_anim_start(&message_button_show_anim_);
+        //  lv_anim_start(&message_button_slide_anim_);
+        // 停止之前的定时器
+        esp_timer_stop(message_button_timer_);
+
+        // 启动定时器，在指定时间后触发隐藏动画
+        ESP_ERROR_CHECK(esp_timer_start_once(message_button_timer_, duration_ms * 1000));
+    }
+
+#endif
 };
+
 void CustomLcdDisplay::ShowImageFromBuffer(const void *data, size_t size)
 {
     DisplayLockGuard lock(this);
@@ -300,155 +443,6 @@ void CustomLcdDisplay::ShowImageFromBuffer(const void *data, size_t size)
     lv_obj_center(last_img);
 }
 
-// class CustomLcdDisplay : public SpiLcdDisplay
-// {
-// private:
-//     lv_obj_t *text_box_container;
-//     lv_obj_t *lightSensor_label_;
-//     lv_obj_t *temp_hum_data_label_;
-//     lv_obj_t *sdcard_label_;
-//     bool is_visible_ = false; // 记录显示状态
-
-//     void CreateTextBox()
-//     {
-//         DisplayLockGuard lock(this);
-
-//         // 创建文本框区域容器，改为纵向布局
-//         auto screen1 = lv_screen_active();
-//         lv_obj_set_style_text_font(screen1, fonts_.text_font, 0);
-//         lv_obj_set_style_text_color(screen1, current_theme_.text, 0);
-//         lv_obj_set_style_bg_color(screen1, current_theme_.background, 0);
-
-//         text_box_container = lv_obj_create(screen1);
-//         lv_obj_set_size(text_box_container, width_, height_ * 0.25); // 增加容器高度以容纳三行
-//         lv_obj_align(text_box_container, LV_ALIGN_BOTTOM_MID, 0, -5);
-//         lv_obj_set_style_bg_color(text_box_container, current_theme_.chat_background, 0);
-//         lv_obj_set_style_border_width(text_box_container, 1, 0);
-//         lv_obj_set_style_border_color(text_box_container, current_theme_.border, 0);
-//         lv_obj_set_style_radius(text_box_container, 8, 0);
-//         lv_obj_set_flex_flow(text_box_container, LV_FLEX_FLOW_COLUMN); // 改为纵向布局
-//         lv_obj_set_style_pad_all(text_box_container, 5, 0);
-//         lv_obj_set_scrollbar_mode(text_box_container, LV_SCROLLBAR_MODE_OFF);
-//         // lv_obj_add_flag(text_box_container, LV_OBJ_FLAG_HIDDEN);
-
-//         // 创建温湿度数据显示标签 - 第一行
-//         temp_hum_data_label_ = lv_label_create(text_box_container);
-//         lv_label_set_text(temp_hum_data_label_, "--.--°C --.--%");
-//         // lv_obj_set_style_text_color(temp_hum_data_label_, current_theme_.text, 0);
-//         lv_obj_set_style_text_color(temp_hum_data_label_, LV_COLOR_MAKE(0xFF, 0x00, 0x00), 0);
-//         lv_obj_set_style_text_font(temp_hum_data_label_, &font_puhui_14_1, 0);
-//         lv_obj_set_width(temp_hum_data_label_, width_ * 0.9);         // 占满容器宽度
-//         lv_obj_align(temp_hum_data_label_, LV_ALIGN_TOP_LEFT, 10, 5); // 顶部左侧
-
-//         // 创建加速度数据显示标签 - 第二行
-//         lightSensor_label_ = lv_label_create(text_box_container);
-//         lv_label_set_text(lightSensor_label_, "0.00 0.00 0.00");
-//         lv_obj_set_style_text_color(lightSensor_label_, current_theme_.text, 0);
-//         lv_obj_set_style_text_font(lightSensor_label_, &font_puhui_14_1, 0);
-//         lv_obj_set_width(lightSensor_label_, width_ * 0.9);         // 占满容器宽度
-//         lv_obj_align(lightSensor_label_, LV_ALIGN_TOP_LEFT, 10, 5); // 顶部左侧，由布局自动排列
-
-//         // 创建SD卡状态显示标签 - 第三行
-//         sdcard_label_ = lv_label_create(text_box_container);
-//         lv_label_set_text(sdcard_label_, "等待检测SD卡");
-//         lv_obj_set_style_text_color(sdcard_label_, current_theme_.text, 0);
-//         lv_obj_set_style_text_font(sdcard_label_, &font_puhui_14_1, 0);
-//         lv_obj_set_width(sdcard_label_, width_ * 0.9);         // 占满容器宽度
-//         lv_obj_align(sdcard_label_, LV_ALIGN_TOP_LEFT, 10, 5); // 顶部左侧，由布局自动排列
-
-//         // 为容器设置内边距，使三行之间有间隔
-//         lv_obj_set_style_pad_row(text_box_container, 1, 0); // 行间距
-//     }
-
-// public:
-//     CustomLcdDisplay(esp_lcd_panel_io_handle_t io_handle,
-//                      esp_lcd_panel_handle_t panel_handle,
-//                      int width,
-//                      int height,
-//                      int offset_x,
-//                      int offset_y,
-//                      bool mirror_x,
-//                      bool mirror_y,
-//                      bool swap_xy)
-//         : SpiLcdDisplay(io_handle, panel_handle,
-//                         width, height, offset_x, offset_y, mirror_x, mirror_y, swap_xy,
-//                         {
-//                             .text_font = &font_puhui_20_4,
-//                             .icon_font = &font_awesome_20_4,
-//                             .emoji_font = font_emoji_64_init(),
-//                         })
-//     {
-//         DisplayLockGuard lock(this);
-
-//         // 在父类UI初始化后添加文本框
-//         if (container_ != nullptr)
-//         {
-//             CreateTextBox();
-//         }
-//     }
-
-//     // 更新加速度显示
-//     // void SetAccelerationText(const char* text) {
-//     //     DisplayLockGuard lock(this);
-//     //     if (accel_label_ != nullptr) {
-//     //         lv_label_set_text(accel_label_, text);
-//     //     }
-//     // }
-
-//     // 更新温湿度显示
-//     void SetAht20SensoryText(float temp, float hum)
-//     {
-//         DisplayLockGuard lock(this);
-//         if (temp_hum_data_label_ != nullptr)
-//         {
-//             char buffer[60];
-//             sprintf(buffer, "温度:%.2f°C,湿度:%.2f%%", temp, hum);
-
-//             lv_label_set_text(temp_hum_data_label_, buffer);
-//         }
-//     }
-//     void SetLightSensorText(uint16_t vis, uint16_t red)
-//     {
-//         DisplayLockGuard lock(this);
-//         if (temp_hum_data_label_ != nullptr)
-//         {
-//             char buffer[60];
-//             sprintf(buffer, "可见光:%d,红外光:%d", vis, red);
-
-//             lv_label_set_text(lightSensor_label_, buffer);
-//         }
-//     }
-
-//     // 更新sd卡显示
-//     // void SetSDcardText(const char* text) {
-//     //     DisplayLockGuard lock(this);
-//     //     if (sdcard_label_ != nullptr) {
-//     //         lv_label_set_text(sdcard_label_, text);
-//     //     }
-//     // }
-
-//     // 显示传感器信息
-//     void Show()
-//     {
-//         DisplayLockGuard lock(this);
-//         lv_obj_clear_flag(text_box_container, LV_OBJ_FLAG_HIDDEN);
-//         is_visible_ = true;
-//     }
-
-//     // 隐藏传感器信息
-//     void Hide()
-//     {
-//         DisplayLockGuard lock(this);
-//         lv_obj_add_flag(text_box_container, LV_OBJ_FLAG_HIDDEN);
-//         is_visible_ = false;
-//     }
-
-//     // 查询显示状态
-//     bool IsVisible() const
-//     {
-//         return is_visible_;
-//     }
-// };
 
 class Df_K10Board : public WifiBoard
 {
@@ -895,7 +889,7 @@ public:
             // return "可见光数值为："+ std::to_string(visible) + "LUX, 红外线为：" + std::to_string(IR);
             char text[32];
             snprintf(text, sizeof(text), "光照:%dlux", visible_);
-            return  std::string(text);
+            return std::string(text);
         }
         return "Sensor not available";
     }
