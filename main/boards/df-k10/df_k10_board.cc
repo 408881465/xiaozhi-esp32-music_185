@@ -43,30 +43,39 @@ LV_FONT_DECLARE(font_awesome_16_4);
 
 void DrawRandomTriangles(lv_obj_t *parent)
 {
-    // 定义三种不同的浅色
-    lv_color_t triangle_colors[3] = {
-        lv_color_hex(0xE0E0E0), // 浅灰色
-        lv_color_hex(0xFFD1DC), // 浅粉色
-        lv_color_hex(0xB0E0E6)  // 浅蓝色
+    // 定义10种不同的颜色
+    lv_color_t triangle_colors[10] = {
+        lv_color_hex(0xFF6B6B), // 红色
+        lv_color_hex(0x4ECDC4), // 青色
+        lv_color_hex(0x45B7D1), // 蓝色
+        lv_color_hex(0x96CEB4), // 绿色
+        lv_color_hex(0xFECEA8), // 橙色
+        lv_color_hex(0xDDA0DD), // 紫色
+        lv_color_hex(0xF0E68C), // 黄色
+        lv_color_hex(0xFFB6C1), // 粉色
+        lv_color_hex(0x87CEEB), // 天蓝色
+        lv_color_hex(0xDEB887)  // 米色
     };
 
-    // 绘制3个随机位置的三角形
-    for (int i = 0; i < 3; i++)
+    // 绘制10个随机位置的三角形
+    for (int i = 0; i < 10; i++)
     {
-        // 设置三角形的样式
-        static lv_style_t triangle_style[3];
-        lv_style_init(&triangle_style[i]);
-        lv_style_set_bg_opa(&triangle_style[i], LV_OPA_70); // 低透明度，浅色效果
-        lv_style_set_bg_color(&triangle_style[i], triangle_colors[i]); // 设置不同的颜色
-
         // 创建三角形对象
         lv_obj_t *triangle = lv_obj_create(parent);
+        
+        // 设置三角形的样式
+        static lv_style_t triangle_style[10];
+        lv_style_init(&triangle_style[i]);
+        lv_style_set_bg_opa(&triangle_style[i], LV_OPA_70);            // 设置透明度
+        lv_style_set_bg_color(&triangle_style[i], triangle_colors[i]); // 设置不同的颜色
         lv_obj_add_style(triangle, &triangle_style[i], 0);
+        
+        // 移除边框和圆角
         lv_obj_set_style_border_width(triangle, 0, 0);
-        lv_obj_set_style_radius(triangle, 0, 0); // 无圆角，确保是三角形
+        lv_obj_set_style_radius(triangle, 0, 0);
 
-        // 随机大小 (在屏幕高度的1/4到1/2之间)
-        int size = LV_VER_RES / 4 + rand() % (LV_VER_RES / 4);
+        // 随机大小 (在屏幕高度的1/8到1/4之间)
+        int size = LV_VER_RES / 8 + rand() % (LV_VER_RES / 8);
 
         // 随机位置 (确保三角形完全在屏幕内)
         int x = rand() % (LV_HOR_RES - size);
@@ -78,7 +87,10 @@ void DrawRandomTriangles(lv_obj_t *parent)
 
         // 使用LVGL的clip_corner属性创建三角形效果
         lv_obj_set_style_clip_corner(triangle, true, 0);
-        lv_obj_set_style_transform_angle(triangle, 450, 0); // 45度角
+        
+        // 随机旋转角度
+        int random_angle = rand() % 3600; // LVGL中角度以0.1度为单位
+        lv_obj_set_style_transform_angle(triangle, random_angle, 0);
     }
 }
 
@@ -91,7 +103,7 @@ private:
     lv_style_t style_user;
     lv_style_t style_assistant;
     std::vector<lv_obj_t *> labelContainer; // 存储 label 指针的容器
-    lv_anim_t anim[3];
+    lv_anim_t anim[4];
     lv_anim_t anim_m[3];
     lv_anim_t message_button_slide_anim_;      // 添加滑动动画
     lv_anim_t message_button_slide_hide_anim_; // 添加滑动隐藏动画
@@ -152,17 +164,8 @@ public:
         DisplayLockGuard lock(this);
 
         ESP_LOGI(TAG, "Custom_SetupUI");
-        // auto screen = lv_disp_get_scr_act(lv_disp_get_default());
 
         auto screen = lv_disp_get_scr_act(lv_disp_get_default());
-        lv_obj_set_style_bg_color(screen, lv_color_hex(0x1a1a2e), 0);      // 深蓝色
-        lv_obj_set_style_bg_grad_color(screen, lv_color_hex(0xB0E0E6), 0); // 更深的蓝色
-        lv_obj_set_style_bg_grad_dir(screen, LV_GRAD_DIR_VER, 0);          // 垂直渐变
-
-        // 添加随机三角形
-        // DrawRandomTriangles(screen);
-
-        // lv_obj_set_style_bg_color(screen, lv_color_black(), 0);
         lv_obj_set_style_text_font(screen, &font_puhui_16_4, 0);
         // lv_obj_set_style_text_color(screen, lv_color_white(), 0);
 
@@ -173,10 +176,6 @@ public:
         lv_obj_set_style_pad_all(container_, 0, 0);
         lv_obj_set_style_border_width(container_, 0, 0);
         lv_obj_set_style_pad_row(container_, 0, 0);
-        lv_obj_set_style_bg_opa(container_, LV_OPA_50, 0); // 增加不透明度
-
-        // lv_obj_add_flag(container_, LV_OBJ_FLAG_CLICKABLE);
-        // lv_obj_add_event_cb(container_, scr_main_event_cb, LV_EVENT_CLICKED, NULL);
 
         /* Status bar */
         status_bar_ = lv_obj_create(container_);
@@ -187,8 +186,6 @@ public:
         lv_obj_set_style_pad_all(status_bar_, 0, 0);
         lv_obj_set_style_border_width(status_bar_, 0, 0);
         lv_obj_set_style_pad_column(status_bar_, 4, 0);
-        // lv_obj_add_flag(status_bar_, LV_OBJ_FLAG_CLICKABLE);
-        // lv_obj_add_event_cb(status_bar_, scr_main_event_cb, LV_EVENT_CLICKED, NULL);
 
         /* Content */
         content_ = lv_obj_create(container_);
@@ -196,12 +193,13 @@ public:
         lv_obj_set_style_radius(content_, 0, 0);
         lv_obj_set_width(content_, LV_HOR_RES);
         lv_obj_set_flex_grow(content_, 1);
+        // DrawRandomTriangles(content_);
 
         /* Content */
         lv_obj_set_flex_flow(content_, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_flex_align(content_, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
         lv_obj_set_style_pad_all(content_, 0, 0);
-        lv_obj_set_style_border_width(content_, 1, 0);
+        lv_obj_set_style_border_width(content_, 0, 0);
 
         network_label_ = lv_label_create(status_bar_);
         lv_label_set_text(network_label_, "");
@@ -267,6 +265,8 @@ public:
         lv_style_set_pad_all(&style_user, 10);
         lv_style_set_text_color(&style_user, lv_color_hex(0xffffff));
         lv_style_set_bg_color(&style_user, lv_color_hex(0x00B050)); // 绿色背景
+        // lv_style_set_bg_grad_color(&style_user, lv_color_hex(0x00B050)); // 更深的蓝色
+        // lv_style_set_bg_grad_dir(&style_user, LV_GRAD_DIR_HOR);          // 垂直渐变
 
         // 添加阴影效果
         lv_style_set_shadow_width(&style_user, 10);
@@ -382,31 +382,34 @@ public:
         lv_obj_set_scrollbar_mode(container, LV_SCROLLBAR_MODE_OFF);
         lv_obj_set_style_radius(container, 0, 0);
         lv_obj_set_style_border_width(container, 0, 0);
-        lv_obj_set_width(container, LV_HOR_RES - 4);
+        // lv_obj_set_width(container, LV_SIZE_CONTENT);
+        lv_obj_set_width(container, LV_HOR_RES);
         lv_obj_set_style_pad_all(container, 0, 0);
+        // DrawRandomTriangles(container);
 
         lv_obj_t *label = lv_label_create(container);
         lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
-
+        lv_label_set_text(label, content);
         if (strcmp(role, "user") == 0)
         {
             lv_obj_add_style(label, &style_user, 0);
             lv_obj_align(label, LV_ALIGN_RIGHT_MID, -2, 0);
+            lv_obj_align(container, LV_ALIGN_RIGHT_MID, 0, 0);
         }
         else
         {
             lv_obj_add_style(label, &style_assistant, 0);
             lv_obj_align(label, LV_ALIGN_LEFT_MID, 2, 0);
+            // lv_obj_align(container, LV_ALIGN_LEFT_MID, 0, 0);
         }
         lv_obj_set_style_text_font(label, &font_puhui_16_4, 0);
-        lv_label_set_text(label, content);
 
         lv_obj_set_style_pad_all(label, 5, LV_PART_MAIN);
 
         lv_obj_update_layout(label);
         ESP_LOGI(TAG, "Label Width: %ld-%ld", lv_obj_get_width(label), (LV_HOR_RES - 2));
-        if (lv_obj_get_width(label) >= (LV_HOR_RES - 4))
-            lv_obj_set_width(label, (LV_HOR_RES - 4));
+        if (lv_obj_get_width(label) >= (LV_HOR_RES - 2))
+            lv_obj_set_width(label, (LV_HOR_RES - 2));
         lv_obj_scroll_to_view(container, LV_ANIM_ON);
 
         for (size_t i = 0; i < 2; i++)
@@ -437,6 +440,17 @@ public:
         lv_anim_set_values(&anim[2], 0, lv_obj_get_height(label));
         lv_anim_set_exec_cb(&anim[2], (lv_anim_exec_xcb_t)set_height);
         lv_anim_start(&anim[2]);
+
+        // lv_anim_init(&anim[3]);
+        // lv_anim_set_var(&anim[3], container);
+        // lv_anim_set_early_apply(&anim[3], true);
+        // lv_anim_set_path_cb(&anim[3], lv_anim_path_overshoot);
+        // lv_anim_set_time(&anim[3], 200);
+        // lv_anim_set_values(&anim[3], 0, lv_obj_get_width(label));
+
+        // lv_anim_set_exec_cb(&anim[3], (lv_anim_exec_xcb_t)set_width);
+
+        // lv_anim_start(&anim[3]);
 
         labelContainer.push_back(container); // 将新创建的 container 加入容器
     }
