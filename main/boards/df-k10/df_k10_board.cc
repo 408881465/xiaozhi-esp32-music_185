@@ -46,7 +46,7 @@ private:
     lv_style_t style_assistant;
     std::vector<lv_obj_t *> labelContainer; // 存储 label 指针的容器
     lv_anim_t anim[3];
-
+    lv_anim_t anim_m[3];
     lv_anim_t message_button_slide_anim_;      // 添加滑动动画
     lv_anim_t message_button_slide_hide_anim_; // 添加滑动隐藏动画
 
@@ -394,9 +394,53 @@ public:
         lv_obj_clear_flag(message_button_container_, LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(message_button_container_);
 
+        // for (size_t i = 0; i < 2; i++)
+        // {
+        //     lv_anim_init(&anim_m[i]);
+        //     lv_anim_set_var(&anim_m[i], message_button_label_);
+        //     lv_anim_set_early_apply(&anim[i], false);
+        //     lv_anim_set_path_cb(&anim_m[i], lv_anim_path_overshoot);
+        //     lv_anim_set_time(&anim_m[i], 300);
+        //     lv_anim_set_delay(&anim_m[i], 200);
+        // }
+        // lv_anim_set_values(&anim_m[0], 0, lv_obj_get_width(message_button_label_));
+        // lv_anim_set_exec_cb(&anim_m[0], (lv_anim_exec_xcb_t)set_width);
+        // lv_anim_start(&anim_m[0]);
+
+
+        // lv_anim_set_values(&anim_m[1], 0, lv_obj_get_height(message_button_label_));
+        // lv_anim_set_exec_cb(&anim_m[1], (lv_anim_exec_xcb_t)set_height);
+        // lv_anim_start(&anim_m[1]);
+
+        // lv_anim_init(&anim_m[2]);
+        // lv_anim_set_var(&anim_m[2], message_button_container_);
+        // lv_anim_set_early_apply(&anim_m[2], true);
+        // lv_anim_set_path_cb(&anim_m[2], lv_anim_path_overshoot);
+        // lv_anim_set_time(&anim_m[2], 200);
+        // lv_anim_set_values(&anim_m[2], 0, lv_obj_get_height(message_button_label_));
+        // lv_anim_set_exec_cb(&anim_m[2], (lv_anim_exec_xcb_t)set_height);
+        // lv_anim_start(&anim_m[2]);
+        
+
+        //  for (size_t i = 0; i < 2; i++)
+        // {
+        //     lv_anim_init(&anim_m[i]);
+        //     lv_anim_set_var(&anim_m[i], message_button_container_);
+        //     lv_anim_set_early_apply(&anim[i], false);
+        //     lv_anim_set_path_cb(&anim_m[i], lv_anim_path_overshoot);
+        //     lv_anim_set_time(&anim_m[i], 300);
+        //     lv_anim_set_delay(&anim_m[i], 200);
+        // }
+        // lv_anim_set_values(&anim_m[0], 0, lv_obj_get_width(message_button_label_));
+        // lv_anim_set_exec_cb(&anim_m[0], (lv_anim_exec_xcb_t)set_width);
+        // lv_anim_start(&anim_m[0]);
+
+
+        // lv_anim_set_values(&anim_m[1], 0, lv_obj_get_height(message_button_label_));
+        // lv_anim_set_exec_cb(&anim_m[1], (lv_anim_exec_xcb_t)set_height);
+        // lv_anim_start(&anim_m[1]);
         // 启动显示动画（参数已在初始化时设置）
-        lv_anim_start(&message_button_show_anim_);
-        // lv_anim_start(&message_button_slide_anim_);
+        lv_anim_start(&message_button_show_anim_);        
         // 停止之前的定时器
         esp_timer_stop(message_button_timer_);
 
@@ -810,10 +854,6 @@ public:
         InitializeIot();
         InitializeCamera();
 
-        // #if CONFIG_IOT_PROTOCOL_XIAOZHI
-        //         auto &thing_manager = iot::ThingManager::GetInstance();
-        //         thing_manager.AddThing(iot::CreateThing("Speaker"));
-        // #endif
     }
 
     virtual Led *GetLed() override
@@ -856,7 +896,7 @@ public:
             float temp, hum;
             aht20_sensor_->GetLastMeasurement(&temp, &hum);
             char text[64];
-            snprintf(text, sizeof(text), "温度:%.1f°C 湿度:%.1f%%", temp, hum);
+            snprintf(text, sizeof(text), "温度:%.1f°C湿度:%.1f%%", temp, hum);
             return std::string(text);
         }
         return "Sensor not available";

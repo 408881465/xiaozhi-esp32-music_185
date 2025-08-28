@@ -281,7 +281,7 @@ McpComplex::McpComplex()
                         auto &board = Board::GetInstance();
                         std::string temp_humid = board.get_temp_humid_sensor();
                         // board.GetDisplay()->ShowNotification(temp_humid,3000);
-                        board.GetDisplay()->ShowMessageButton(temp_humid,10000);
+                        board.GetDisplay()->ShowMessageButton(temp_humid,6000);
                         return temp_humid; });
 
     mcp_server.AddTool("self.get_als_sensor",
@@ -291,7 +291,7 @@ McpComplex::McpComplex()
                         auto &board = Board::GetInstance();
                         std::string als_data = board.get_als_sensor();
                         // board.GetDisplay()->ShowNotification(als_data,3000);
-                        board.GetDisplay()->ShowMessageButton(als_data,10000);
+                        board.GetDisplay()->ShowMessageButton(als_data,6000);
                         return als_data; });
 
     // 获取board和display的引用
