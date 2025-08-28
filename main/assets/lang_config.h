@@ -55,6 +55,13 @@ namespace Lang {
         constexpr const char* VERSION = "版本 ";
         constexpr const char* VOLUME = "音量 ";
         constexpr const char* WARNING = "警告";
+        constexpr const char* WEEKDAY_0 = "周日";
+        constexpr const char* WEEKDAY_1 = "周一";
+        constexpr const char* WEEKDAY_2 = "周二";
+        constexpr const char* WEEKDAY_3 = "周三";
+        constexpr const char* WEEKDAY_4 = "周四";
+        constexpr const char* WEEKDAY_5 = "周五";
+        constexpr const char* WEEKDAY_6 = "周六";
         constexpr const char* WIFI_CONFIG_MODE = "配网模式";
     }
 

@@ -23,7 +23,11 @@
 #include "sc7a20h.h"
 #include "ltr3xx_sensor.h"
 #include "McpComplex.h"
+
 // #include "pilot_bb.h"
+#include "lvgl.h"
+// #include <math.h>
+#include "spectrum_visualizer.h"
 
 #include "esp_io_expander_tca95xx_16bit.h"
 
@@ -36,6 +40,48 @@ LV_FONT_DECLARE(font_puhui_14_1);
 LV_FONT_DECLARE(font_awesome_14_1);
 LV_FONT_DECLARE(font_puhui_16_4);
 LV_FONT_DECLARE(font_awesome_16_4);
+
+void DrawRandomTriangles(lv_obj_t *parent)
+{
+    // 定义三种不同的浅色
+    lv_color_t triangle_colors[3] = {
+        lv_color_hex(0xE0E0E0), // 浅灰色
+        lv_color_hex(0xFFD1DC), // 浅粉色
+        lv_color_hex(0xB0E0E6)  // 浅蓝色
+    };
+
+    // 绘制3个随机位置的三角形
+    for (int i = 0; i < 3; i++)
+    {
+        // 设置三角形的样式
+        static lv_style_t triangle_style[3];
+        lv_style_init(&triangle_style[i]);
+        lv_style_set_bg_opa(&triangle_style[i], LV_OPA_70); // 低透明度，浅色效果
+        lv_style_set_bg_color(&triangle_style[i], triangle_colors[i]); // 设置不同的颜色
+
+        // 创建三角形对象
+        lv_obj_t *triangle = lv_obj_create(parent);
+        lv_obj_add_style(triangle, &triangle_style[i], 0);
+        lv_obj_set_style_border_width(triangle, 0, 0);
+        lv_obj_set_style_radius(triangle, 0, 0); // 无圆角，确保是三角形
+
+        // 随机大小 (在屏幕高度的1/4到1/2之间)
+        int size = LV_VER_RES / 4 + rand() % (LV_VER_RES / 4);
+
+        // 随机位置 (确保三角形完全在屏幕内)
+        int x = rand() % (LV_HOR_RES - size);
+        int y = rand() % (LV_VER_RES - size);
+
+        // 设置位置和大小
+        lv_obj_set_size(triangle, size, size);
+        lv_obj_set_pos(triangle, x, y);
+
+        // 使用LVGL的clip_corner属性创建三角形效果
+        lv_obj_set_style_clip_corner(triangle, true, 0);
+        lv_obj_set_style_transform_angle(triangle, 450, 0); // 45度角
+    }
+}
+
 
 class CustomLcdDisplay : public SpiLcdDisplay
 {
@@ -106,10 +152,19 @@ public:
         DisplayLockGuard lock(this);
 
         ESP_LOGI(TAG, "Custom_SetupUI");
+        // auto screen = lv_disp_get_scr_act(lv_disp_get_default());
+
         auto screen = lv_disp_get_scr_act(lv_disp_get_default());
-        lv_obj_set_style_bg_color(screen, lv_color_black(), 0);
+        lv_obj_set_style_bg_color(screen, lv_color_hex(0x1a1a2e), 0);      // 深蓝色
+        lv_obj_set_style_bg_grad_color(screen, lv_color_hex(0xB0E0E6), 0); // 更深的蓝色
+        lv_obj_set_style_bg_grad_dir(screen, LV_GRAD_DIR_VER, 0);          // 垂直渐变
+
+        // 添加随机三角形
+        // DrawRandomTriangles(screen);
+
+        // lv_obj_set_style_bg_color(screen, lv_color_black(), 0);
         lv_obj_set_style_text_font(screen, &font_puhui_16_4, 0);
-        lv_obj_set_style_text_color(screen, lv_color_white(), 0);
+        // lv_obj_set_style_text_color(screen, lv_color_white(), 0);
 
         /* Container */
         container_ = lv_obj_create(screen);
@@ -118,6 +173,8 @@ public:
         lv_obj_set_style_pad_all(container_, 0, 0);
         lv_obj_set_style_border_width(container_, 0, 0);
         lv_obj_set_style_pad_row(container_, 0, 0);
+        lv_obj_set_style_bg_opa(container_, LV_OPA_50, 0); // 增加不透明度
+
         // lv_obj_add_flag(container_, LV_OBJ_FLAG_CLICKABLE);
         // lv_obj_add_event_cb(container_, scr_main_event_cb, LV_EVENT_CLICKED, NULL);
 
@@ -150,6 +207,11 @@ public:
         lv_label_set_text(network_label_, "");
         lv_obj_set_style_text_font(network_label_, &font_awesome_16_4, 0);
         lv_obj_align_to(network_label_, status_bar_, LV_ALIGN_LEFT_MID, 20, 0);
+        lv_obj_add_flag(network_label_, LV_OBJ_FLAG_HIDDEN);
+
+        // lv_obj_t* wave_ = create_spectrum(status_bar_);
+        lv_obj_t *wave_ = SpectrumVisualizer::create(status_bar_);
+        lv_obj_align(wave_, LV_ALIGN_LEFT_MID, -10, 0);
 
         notification_label_ = lv_label_create(status_bar_);
         lv_obj_set_flex_grow(notification_label_, 1);
@@ -196,10 +258,10 @@ public:
         // lv_style_set_border_width(&style_assistant, 2);
         // lv_style_set_border_color(&style_assistant, lv_color_hex(0));
         // lv_style_set_pad_all(&style_assistant, 10);
-//---------------------------------------------------------------
+        //---------------------------------------------------------------
         // 初始化聊天框的风格
         lv_style_init(&style_user);
-        lv_style_set_radius(&style_user, 3);        // 增加圆角半径
+        lv_style_set_radius(&style_user, 3);         // 增加圆角半径
         lv_style_set_bg_opa(&style_user, LV_OPA_90); // 增加不透明度
         lv_style_set_border_width(&style_user, 0);   // 移除边框
         lv_style_set_pad_all(&style_user, 10);
@@ -214,7 +276,7 @@ public:
         lv_style_set_shadow_ofs_y(&style_user, 2);
 
         lv_style_init(&style_assistant);
-        lv_style_set_radius(&style_assistant, 3);        // 增加圆角半径
+        lv_style_set_radius(&style_assistant, 3);         // 增加圆角半径
         lv_style_set_bg_opa(&style_assistant, LV_OPA_90); // 增加不透明度
         lv_style_set_border_width(&style_assistant, 0);   // 移除边框
         lv_style_set_pad_all(&style_assistant, 10);
@@ -227,7 +289,7 @@ public:
         lv_style_set_shadow_color(&style_assistant, lv_color_hex(0x000000));
         lv_style_set_shadow_ofs_x(&style_assistant, 2);
         lv_style_set_shadow_ofs_y(&style_assistant, 2);
-//---------------------------------------------------------------
+        //---------------------------------------------------------------
         // lv_style_set_text_color(&style_assistant, lv_color_hex(0));
         // lv_style_set_bg_color(&style_assistant, lv_color_hex(0xE0E0E0));
         // lv_style_set_bg_color(&style_assistant, lv_color_hex(0xE0E0E0));
@@ -407,7 +469,6 @@ public:
         // lv_anim_set_exec_cb(&anim_m[0], (lv_anim_exec_xcb_t)set_width);
         // lv_anim_start(&anim_m[0]);
 
-
         // lv_anim_set_values(&anim_m[1], 0, lv_obj_get_height(message_button_label_));
         // lv_anim_set_exec_cb(&anim_m[1], (lv_anim_exec_xcb_t)set_height);
         // lv_anim_start(&anim_m[1]);
@@ -420,7 +481,6 @@ public:
         // lv_anim_set_values(&anim_m[2], 0, lv_obj_get_height(message_button_label_));
         // lv_anim_set_exec_cb(&anim_m[2], (lv_anim_exec_xcb_t)set_height);
         // lv_anim_start(&anim_m[2]);
-        
 
         //  for (size_t i = 0; i < 2; i++)
         // {
@@ -435,12 +495,11 @@ public:
         // lv_anim_set_exec_cb(&anim_m[0], (lv_anim_exec_xcb_t)set_width);
         // lv_anim_start(&anim_m[0]);
 
-
         // lv_anim_set_values(&anim_m[1], 0, lv_obj_get_height(message_button_label_));
         // lv_anim_set_exec_cb(&anim_m[1], (lv_anim_exec_xcb_t)set_height);
         // lv_anim_start(&anim_m[1]);
         // 启动显示动画（参数已在初始化时设置）
-        lv_anim_start(&message_button_show_anim_);        
+        lv_anim_start(&message_button_show_anim_);
         // 停止之前的定时器
         esp_timer_stop(message_button_timer_);
 
@@ -853,7 +912,6 @@ public:
         InitializeLtr303Sensor();
         InitializeIot();
         InitializeCamera();
-
     }
 
     virtual Led *GetLed() override

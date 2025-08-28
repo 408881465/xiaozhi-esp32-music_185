@@ -169,25 +169,54 @@ void Display::UpdateStatusBar(bool update_all)
     }
 
     // Update time
-    if (app.GetDeviceState() == kDeviceStateIdle)
-    {
-        if (last_status_update_time_ + std::chrono::seconds(10) < std::chrono::system_clock::now())
-        {
-            // Set status to clock "HH:MM"
-            time_t now = time(NULL);
-            struct tm *tm = localtime(&now);
-            // Check if the we have already set the time
-            if (tm->tm_year >= 2025 - 1900)
-            {
-                char time_str[16];
-                strftime(time_str, sizeof(time_str), "%H:%M  ", tm);
-                SetStatus(time_str);
-            }
-            else
-            {
-                ESP_LOGW(TAG, "System time is not set, tm_year: %d", tm->tm_year);
-            }
-        }
+    // if (app.GetDeviceState() == kDeviceStateIdle)
+    // {
+    //     if (last_status_update_time_ + std::chrono::seconds(10) < std::chrono::system_clock::now())
+    //     {
+    //         // Set status to clock "HH:MM"
+    //         time_t now = time(NULL);
+    //         struct tm *tm = localtime(&now);
+    //         // Check if the we have already set the time
+    //         if (tm->tm_year >= 2025 - 1900)
+    //         {
+    //             char time_str[16];
+    //             strftime(time_str, sizeof(time_str), "%H:%M  ", tm);
+    //             SetStatus(time_str);
+    //         }
+    //         else
+    //         {
+    //             ESP_LOGW(TAG, "System time is not set, tm_year: %d", tm->tm_year);
+    //         }
+    //     }
+    // }
+
+      // Update time  
+    if (app.GetDeviceState() == kDeviceStateIdle) {  
+        if (last_status_update_time_ + std::chrono::seconds(10) < std::chrono::system_clock::now()) {  
+            // Set status to clock with weekday "周X HH:MM"  
+            time_t now = time(NULL);  
+            struct tm* tm = localtime(&now);  
+            // Check if the we have already set the time  
+            if (tm->tm_year >= 2025 - 1900) {  
+                // Get weekday string from language config  
+                const char* weekday_strings[] = {  
+                    Lang::Strings::WEEKDAY_0, // Sunday  
+                    Lang::Strings::WEEKDAY_1, // Monday  
+                    Lang::Strings::WEEKDAY_2, // Tuesday  
+                    Lang::Strings::WEEKDAY_3, // Wednesday  
+                    Lang::Strings::WEEKDAY_4, // Thursday  
+                    Lang::Strings::WEEKDAY_5, // Friday  
+                    Lang::Strings::WEEKDAY_6  // Saturday  
+                };  
+                  
+                char time_str[32];  
+                snprintf(time_str, sizeof(time_str), "%s %02d:%02d",   
+                        weekday_strings[tm->tm_wday], tm->tm_hour, tm->tm_min);  
+                SetStatus(time_str);  
+            } else {  
+                ESP_LOGW(TAG, "System time is not set, tm_year: %d", tm->tm_year);  
+            }  
+        }  
     }
 
     esp_pm_lock_acquire(pm_lock_);

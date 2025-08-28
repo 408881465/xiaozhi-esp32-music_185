@@ -53,6 +53,13 @@
         "MAX_VOLUME":"最大音量",
 
         "RTC_MODE_OFF":"AEC 关闭",
-        "RTC_MODE_ON":"AEC 开启"
+        "RTC_MODE_ON":"AEC 开启",
+        "WEEKDAY_0":"周日",  
+        "WEEKDAY_1":"周一",   
+        "WEEKDAY_2":"周二",  
+        "WEEKDAY_3":"周三",  
+        "WEEKDAY_4":"周四",  
+        "WEEKDAY_5":"周五",  
+        "WEEKDAY_6":"周六"
     }
 }
